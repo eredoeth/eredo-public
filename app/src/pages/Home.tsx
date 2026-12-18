@@ -9,8 +9,8 @@ import { fmtPct } from '../lib/format';
 import { href } from '../router';
 
 const SAMPLE_HEIRS = [
-  { address: '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC', bps: 6000 },
-  { address: '0x90F79bf6EB2c4f870365E785982E1f101E93b906', bps: 4000 },
+  { address: '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC', weight: 6000, total: 10_000 },
+  { address: '0x90F79bf6EB2c4f870365E785982E1f101E93b906', weight: 4000, total: 10_000 },
 ];
 const pillars = [[1, ShieldCheck], [2, ScrollText], [3, Clock3], [4, UsersRound]] as const;
 const liveChains = supportedChains.filter((chain) => chain.id === 1 || chain.id === 8453);

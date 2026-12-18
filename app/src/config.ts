@@ -59,11 +59,15 @@ export function factoryAddress(chainId: number): Address | undefined {
 
 /**
  * Earlier factories, kept so their vaults stay reachable (view, ping, withdraw, claim, letter).
- * Never used to create a vault: their createVault interface differs from the current one.
+ * Creation always goes through factoryAddress(); a v1 factory configured there still creates v1 vaults.
  */
 const LEGACY_FACTORIES: Partial<Record<number, readonly Address[]>> = {
-  // 2026-12-07 release (commit 53d9e48), six-argument createVault.
-  [sepolia.id]: ['0xBf6c8E6101DAbaDB0E86f359DB0117729776F20F'],
+  // v1 (basis-point shares), deployed on 17 December 2026 at the same CREATE2 address on both mainnets.
+  [base.id]: ['0xD9252EEefbd6c6aCAF27D9f992Aa3eA31B7f280c'],
+  [mainnet.id]: ['0xD9252EEefbd6c6aCAF27D9f992Aa3eA31B7f280c'],
+  // v1 on Sepolia (16 December 2026), then the 2026-12-07 release (commit 53d9e48, six-argument createVault).
+  [sepolia.id]: ['0x769B951FB9Bd40617F0c6aC06B016d75CE14a81D', '0xBf6c8E6101DAbaDB0E86f359DB0117729776F20F'],  // v1 on a local Anvil node (development only: the local chain is hidden in production builds).
+  [foundry.id]: [LOCAL_FACTORY],
 };
 
 /** Every factory whose registry is trusted on this chain: the current one first, then the legacy ones. */
@@ -104,6 +108,30 @@ export function explorerAddress(chainId: number, address: string) {
 }
 
 export const PUBLIC_URL = env.VITE_PUBLIC_URL;
+
+// ---------------------------------------------------------------- Eredo Worker (optional)
+
+/**
+ * The Cloudflare Worker that sends Telegram reminders, relays signed check-ins and holds one half of each
+ * heir-message key. Everything it offers is optional: without it the vault works exactly the same.
+ */
+export const WORKER_URL = (() => {
+  const raw = env.VITE_WORKER_URL?.trim();
+  if (!raw) return undefined;
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' || url.hostname === 'localhost' || url.hostname === '127.0.0.1' ? url.origin : undefined;
+  } catch {
+    return undefined;
+  }
+})();
+/** Telegram bot username, without "@". */
+export const TELEGRAM_BOT = env.VITE_TELEGRAM_BOT?.trim().replace(/^@/, '') || undefined;
+/** Chains on which the Worker pays the gas of signed check-ins. */
+export const RELAY_CHAINS: readonly number[] = (env.VITE_RELAY_CHAINS ?? '8453')
+  .split(',')
+  .map((s) => Number(s.trim()))
+  .filter((n) => Number.isInteger(n) && n > 0);
 
 // ---------------------------------------------------------------- tokens
 

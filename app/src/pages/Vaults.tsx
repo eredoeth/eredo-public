@@ -3,11 +3,12 @@ import { keepPreviousData } from '@tanstack/react-query';
 import { Search, Users, Vault as VaultIcon } from 'lucide-react';
 import { type Address, getAddress, isAddress } from 'viem';
 import { useConnection, useReadContracts } from 'wagmi';
-import { factoryAbi, vaultAbi } from '../abi';
+import { factoryAbi, vaultAbi, vaultAbiV2 } from '../abi';
 import { knownFactories, supportedChains } from '../config';
 import { Panel, StatusBadge } from '../components/ui';
 import { useI18n } from '../i18n';
-import { fmtPct, shortAddr } from '../lib/format';
+import { shortAddr } from '../lib/format';
+import { fmtShare } from '../lib/shares';
 import { href, navigate } from '../router';
 
 type Found = { chainId: number; vault: Address; role: 'owner' | 'heir' };
@@ -98,7 +99,10 @@ function Results({ who }: { who: Address }) {
   const details = useReadContracts({
     contracts: found.flatMap((f) => [
       { address: f.vault, abi: vaultAbi, functionName: 'status' as const, chainId: f.chainId as Id },
+      // v1 vaults answer shareOf (basis points); v2 vaults weightOf and totalWeight.
       { address: f.vault, abi: vaultAbi, functionName: 'shareOf' as const, args: [who] as const, chainId: f.chainId as Id },
+      { address: f.vault, abi: vaultAbiV2, functionName: 'weightOf' as const, args: [who] as const, chainId: f.chainId as Id },
+      { address: f.vault, abi: vaultAbiV2, functionName: 'totalWeight' as const, chainId: f.chainId as Id },
     ]),
     query: { enabled: found.length > 0 },
   });
@@ -106,19 +110,25 @@ function Results({ who }: { who: Address }) {
   if (index.isLoading) return <p className="muted">{t('loading')}</p>;
 
   const rows = found.map((f, i) => {
-    const status = details.data?.[2 * i];
-    const share = details.data?.[2 * i + 1];
-    return {
-      ...f,
-      status: status?.status === 'success' ? Number(status.result) : undefined,
-      share: share?.status === 'success' ? Number(share.result) : undefined,
-    };
+    const status = details.data?.[4 * i];
+    const bps = details.data?.[4 * i + 1];
+    const weight = details.data?.[4 * i + 2];
+    const total = details.data?.[4 * i + 3];
+    const share =
+      weight?.status === 'success' && total?.status === 'success'
+        ? { weight: Number(weight.result), total: Number(total.result) }
+        : bps?.status === 'success'
+          ? { weight: Number(bps.result), total: 10_000 }
+          : undefined;
+    return { ...f, status: status?.status === 'success' ? Number(status.result) : undefined, share };
   });
   const owned = rows.filter((r) => r.role === 'owner');
   // The heir index is append-only: only a share read as positive right now counts.
-  const inherited = rows.filter((r) => r.role === 'heir' && r.share !== undefined && r.share > 0);
+  const inherited = rows.filter((r) => r.role === 'heir' && r.share !== undefined && r.share.weight > 0);
+  // One of shareOf / weightOf always fails (each exists in one version only): a row fails when its status or its share is unknown.
   const readFailed =
-    [...(counts.data ?? []), ...(index.data ?? []), ...(details.data ?? [])].some((x) => x.status === 'failure') ||
+    [...(counts.data ?? []), ...(index.data ?? [])].some((x) => x.status === 'failure') ||
+    (details.isSuccess && rows.some((r) => r.status === undefined || (r.role === 'heir' && r.share === undefined))) ||
     counts.isError ||
     index.isError ||
     details.isError;
@@ -137,7 +147,7 @@ function Results({ who }: { who: Address }) {
               {r.status !== undefined ? <StatusBadge status={r.status} /> : <span />}
               <small>
                 {chains.find((c) => c.id === r.chainId)?.name}
-                {r.role === 'heir' && r.share !== undefined && <> | {t('your_share', { share: fmtPct(r.share, locale) })}</>}
+                {r.role === 'heir' && r.share !== undefined && <> | {t('your_share', { share: fmtShare(r.share.weight, r.share.total, locale) })}</>}
               </small>
             </a>
           </li>

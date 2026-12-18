@@ -1,10 +1,14 @@
 # Eredo · Ethereum and Base
 
-Review the [Solidity contracts](contracts/src), [Foundry tests](contracts/test), [website source](app/src) and [web tests](app/test). Read the [internal review](REVIEW.md) for the authority model, fees, test results and limitations. The contracts were deployed on 17 December 2026. No independent audit report is published here.
+Review the [Solidity contracts](contracts/src), [Foundry tests](contracts/test), [website source](app/src) and [web tests](app/test). Read the [internal review](REVIEW.md) for the authority model, fees, test results and limitations. The V1 contracts were deployed on 17 December 2026. No independent audit report is published here.
 
 **[Website CID and gateway-independent access](IPFS.md)**
 
 ## Mainnet code
+
+Both networks use [VaultFactory.sol](contracts/src/VaultFactory.sol) and [InheritanceVault.sol](contracts/src/InheritanceVault.sol). The factory Safe can manage factory assets and set the fee for new vaults up to 1%. Its role gives it no withdrawal, pause or upgrade authority over existing vaults.
+
+**Development code.** The V2 contracts, exact weights, inheritance calculator, NFT support and signed check-ins are separate work in progress. The production build uses V1. Optional Worker services are disabled in this build and the backend is outside this source snapshot. The mainnet verification and internal review cover V1.
 
 | Network | VaultFactory | InheritanceVault implementation |
 | --- | --- | --- |

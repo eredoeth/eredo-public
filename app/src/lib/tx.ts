@@ -25,7 +25,8 @@ export type TxExpect = {
   match?: (args: Record<string, unknown>) => boolean;
 };
 
-class TxFailure extends Error {
+/** Throw from a `send` function to show a translated error instead of the raw message. */
+export class TxFailure extends Error {
   constructor(readonly key: Key) {
     super(key);
   }

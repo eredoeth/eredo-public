@@ -1,0 +1,201 @@
+/* Islamic inheritance calculator. Builds on .panel, .choice, .notice, .asset-table, .pill and .btn from styles.css. */
+.faraid {
+  display: grid;
+  gap: 16px;
+}
+.faraid-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.faraid-head .panel-title {
+  margin-bottom: 0;
+}
+.faraid-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: clamp(20px, 3vw, 36px);
+  align-items: start;
+}
+.faraid-form {
+  display: grid;
+  gap: 22px;
+}
+.faraid fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.faraid legend {
+  padding: 0;
+  margin-bottom: 10px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.faraid-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 8px 12px;
+}
+.faraid-check,
+.faraid-count {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--paper);
+  font-size: 15px;
+}
+.faraid-check {
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.faraid-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.faraid-check:hover {
+  border-color: var(--accent);
+}
+.faraid-check:has(input:checked),
+.faraid-count.is-set {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+.faraid-check:has(input:focus-visible) {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+.faraid-count {
+  justify-content: space-between;
+  padding-block: 4px;
+  padding-inline: 12px 6px;
+}
+.faraid-step {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.faraid-step .icon-btn {
+  width: 36px;
+  height: 36px;
+}
+.faraid-step .icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: none;
+}
+.faraid-step output {
+  min-width: 2.2ch;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.faraid-special summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 15px;
+}
+.faraid-special[open] summary {
+  margin-bottom: 6px;
+}
+.faraid-special .hint {
+  margin-bottom: 10px;
+}
+
+.faraid-result {
+  position: sticky;
+  top: 108px;
+  display: grid;
+  gap: 14px;
+}
+.faraid-result h3 {
+  font-family: var(--f-sans);
+  font-size: 17px;
+  letter-spacing: 0;
+}
+.faraid-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.faraid-table-wrap {
+  overflow-x: auto;
+}
+.faraid-table th {
+  text-align: start;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.faraid-table tbody th,
+.faraid-table tfoot th {
+  font-size: 15px;
+  color: var(--ink);
+}
+.faraid-table .num {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.faraid-table td.num {
+  font-weight: 600;
+}
+.faraid-table small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.faraid-reason {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.faraid-table tr.is-out th,
+.faraid-table tr.is-out td {
+  color: var(--muted);
+  font-weight: 400;
+}
+.faraid-table tfoot th,
+.faraid-table tfoot td {
+  border-bottom: 0;
+}
+.faraid-notes {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.faraid-scholar ul {
+  margin: 6px 0 0;
+  padding-inline-start: 18px;
+}
+.faraid-scholar li + li {
+  margin-top: 4px;
+}
+.faraid-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.faraid-actions .hint {
+  flex: 1 1 220px;
+}
+
+@media (max-width: 900px) {
+  .faraid-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .faraid-result {
+    position: static;
+  }
+}

@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CornerDownRight, Plus, Scale, X } from 'lucide-react';
-import { BPS, MAX_HEIRS } from '../config';
+import { MAX_HEIRS } from '../config';
 import { useI18n } from '../i18n';
 import { fmtPct } from '../lib/format';
-import { emptyRow, type HeirRow, looksLikeEnsName, resolveEnsFor, splitEqually, totalBps } from '../lib/heirs';
+import { emptyRow, type HeirRow, looksLikeEnsName, resolveEnsFor, rowsTotal, splitEqually } from '../lib/heirs';
+import { type ShareMode, shareInput } from '../lib/shares';
+
+// Large (its strings in 15 languages): loaded only when opened.
+const FaraidCalculator = lazy(() => import('./FaraidCalculator').then((m) => ({ default: m.FaraidCalculator })));
 
 function useDebounced<T>(value: T, ms: number) {
   const [v, setV] = useState(value);
@@ -54,9 +58,26 @@ function EnsHint({ input, chainId }: { input: string; chainId: number }) {
   );
 }
 
-export function HeirsEditor({ rows, onChange, chainId }: { rows: HeirRow[]; onChange: (rows: HeirRow[]) => void; chainId: number }) {
+/**
+ * `mode`: 'weights' (v2 vaults) also accepts exact fractions such as 1/3; 'bps' (v1) only percentages
+ * with at most two decimals. `tools` adds buttons next to "Split equally" (the inheritance calculator).
+ */
+export function HeirsEditor({
+  rows,
+  onChange,
+  chainId,
+  mode = 'bps',
+  tools,
+}: {
+  rows: HeirRow[];
+  onChange: (rows: HeirRow[]) => void;
+  chainId: number;
+  mode?: ShareMode;
+  tools?: ReactNode;
+}) {
   const { t, locale } = useI18n();
-  const total = totalBps(rows);
+  const total = rowsTotal(rows);
+  const [faraid, setFaraid] = useState(false);
   const set = (i: number, patch: Partial<HeirRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   return (
@@ -78,13 +99,14 @@ export function HeirsEditor({ rows, onChange, chainId }: { rows: HeirRow[]; onCh
             <input
               dir="ltr"
               className="input"
-              inputMode="decimal"
-              placeholder="0"
+              inputMode={mode === 'weights' ? 'text' : 'decimal'}
+              placeholder={mode === 'weights' ? '25 · 1/3' : '0'}
               aria-label={`${t('share')} ${i + 1}`}
+              title={mode === 'weights' ? t('share_hint_v2') : undefined}
               value={row.pct}
               onChange={(e) => set(i, { pct: e.target.value })}
             />
-            <span>%</span>
+            <span aria-hidden="true">{/[/%]/.test(row.pct) ? '' : '%'}</span>
           </span>
           <button
             type="button"
@@ -103,13 +125,31 @@ export function HeirsEditor({ rows, onChange, chainId }: { rows: HeirRow[]; onCh
         <button type="button" className="btn btn-sm" onClick={() => onChange([...rows, emptyRow()])} disabled={rows.length >= MAX_HEIRS}>
           <Plus size={16} /> {t('add_heir')}
         </button>
-        <button type="button" className="btn btn-sm" onClick={() => onChange(splitEqually(rows))}>
+        <button type="button" className="btn btn-sm" onClick={() => onChange(splitEqually(rows, mode))}>
           <Scale size={16} /> {t('split_equally')}
         </button>
-        <span className={`total ${total === BPS ? 'ok' : 'bad'}`} dir="auto">
-          {t('total', { total: fmtPct(total, locale) })}
+        {mode === 'weights' && (
+          <button type="button" className="btn btn-sm" onClick={() => setFaraid(true)}>
+            <Scale size={16} /> {t('faraid_open')}
+          </button>
+        )}
+        {tools}
+        <span className={`total ${total.complete ? 'ok' : 'bad'}`} dir="auto">
+          {t('total', { total: fmtPct(total.bps, locale) })}
         </span>
       </div>
+      {faraid && mode === 'weights' && (
+        <Suspense fallback={<p className="muted">{t('loading')}</p>}>
+          <FaraidCalculator
+            onClose={() => setFaraid(false)}
+            onApply={(shares) => {
+              // Addresses already typed stay in order; the calculator only sets the shares.
+              onChange(shares.map((r, i) => ({ input: rows[i]?.input ?? '', pct: shareInput(r.num, r.den) })));
+              setFaraid(false);
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

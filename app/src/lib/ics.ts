@@ -27,11 +27,41 @@ function fold(line: string): string {
 /**
  * Downloads a recurring calendar event (works in Google Calendar, Apple Calendar, Outlook…)
  * reminding the owner to ping. Weekly for short periods, monthly otherwise.
+ * With `deadline` (unix seconds), adds a one-off event at the current deadline, with alarms
+ * 7 days and 1 day before: a ping moves the deadline, so the file is downloaded again after one.
  */
-export function downloadReminder(opts: { title: string; description: string; url: string; intervalDays: number }) {
+export function downloadReminder(opts: {
+  title: string;
+  description: string;
+  url: string;
+  intervalDays: number;
+  deadline?: number;
+  deadlineTitle?: string;
+}) {
   const start = new Date(Date.now() + 86_400_000);
   start.setHours(10, 0, 0, 0);
   const freq = opts.intervalDays < 90 ? 'WEEKLY' : 'MONTHLY';
+  const deadline = opts.deadline && opts.deadline * 1000 > Date.now() ? new Date(opts.deadline * 1000) : undefined;
+  const deadlineEvent = deadline
+    ? [
+        'BEGIN:VEVENT',
+        `UID:${crypto.randomUUID()}@eredo`,
+        `DTSTAMP:${utc(new Date())}`,
+        `DTSTART:${utc(deadline)}`,
+        'DURATION:PT15M',
+        `SUMMARY:${esc(opts.deadlineTitle ?? opts.title)}`,
+        `DESCRIPTION:${esc(opts.description)}`,
+        `URL:${opts.url}`,
+        ...['-P7D', '-P1D'].flatMap((trigger) => [
+          'BEGIN:VALARM',
+          'ACTION:DISPLAY',
+          `DESCRIPTION:${esc(opts.deadlineTitle ?? opts.title)}`,
+          `TRIGGER:${trigger}`,
+          'END:VALARM',
+        ]),
+        'END:VEVENT',
+      ]
+    : [];
 
   const ics = [
     'BEGIN:VCALENDAR',
@@ -53,6 +83,7 @@ export function downloadReminder(opts: { title: string; description: string; url
     'TRIGGER:PT0M',
     'END:VALARM',
     'END:VEVENT',
+    ...deadlineEvent,
     'END:VCALENDAR',
   ]
     .map(fold)

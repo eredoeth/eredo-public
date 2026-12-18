@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { BPS, VaultStatus } from '../config';
+import { VaultStatus } from '../config';
 import { useI18n } from '../i18n';
-import { fmtDate, fmtDay, fmtDuration, fmtPct, fmtRelative, shortAddr } from '../lib/format';
+import { fmtDate, fmtDay, fmtDuration, fmtRelative, shortAddr } from '../lib/format';
+import { fmtShare, weightBps } from '../lib/shares';
 import { GuillocheBand, Rosette } from './Guilloche';
 import { SealMark } from './Logo';
 import { StatusBadge } from './ui';
@@ -56,7 +57,8 @@ export function Timeline({ lastPing, interval, grace, now, compact = false }: Ti
   );
 }
 
-export type HeirShare = { address: string; bps: number };
+/** `weight / total` of the estate: basis points out of 10 000 for v1 vaults, free weights for v2. */
+export type HeirShare = { address: string; weight: number; total: number };
 
 /** One row per heir: address, a bar drawn to the share, the percentage; optional detail beneath. */
 export function ShareBars({ heirs, detail }: { heirs: HeirShare[]; detail?: (h: HeirShare, i: number) => ReactNode }) {
@@ -70,9 +72,9 @@ export function ShareBars({ heirs, detail }: { heirs: HeirShare[]; detail?: (h: 
               {shortAddr(h.address)}
             </span>
             <span className="share-bar">
-              <span className="share-fill" style={{ width: `${(h.bps / BPS) * 100}%`, display: 'block' }} />
+              <span className="share-fill" style={{ width: `${weightBps(h.weight, h.total) / 100}%`, display: 'block' }} />
             </span>
-            <span className="share-val">{fmtPct(h.bps, locale)}</span>
+            <span className="share-val">{fmtShare(h.weight, h.total, locale)}</span>
           </div>
           {detail?.(h, i)}
         </div>

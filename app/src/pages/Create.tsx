@@ -3,9 +3,8 @@ import { Clock, Network, Settings2, Users } from 'lucide-react';
 import { type Address, getAddress, isAddress, isAddressEqual, parseEther, toHex, zeroAddress } from 'viem';
 import { useConnection, useReadContract, useWriteContract } from 'wagmi';
 import { readContract } from 'wagmi/actions';
-import { factoryAbi } from '../abi';
+import { factoryAbi, factoryAbiV2 } from '../abi';
 import {
-  BPS,
   type ChainId,
   config,
   DAY,
@@ -28,9 +27,11 @@ import {
   isFormError,
   type ParsedHeirs,
   resolveHeirs,
-  totalBps,
+  rowsTotal,
   verifyReviewedHeirs,
 } from '../lib/heirs';
+import { fmtShare } from '../lib/shares';
+import { isMissingFunction } from '../lib/vault';
 import { useTx } from '../lib/tx';
 import { href, navigate } from '../router';
 
@@ -56,6 +57,16 @@ export function Create() {
   const tx = useTx(chainId ?? supportedChains[0]?.id ?? 8453);
   const factory = chainId ? factoryAddress(chainId) : undefined;
   const fee = useReadContract({ address: factory, abi: factoryAbi, functionName: 'feeBps', chainId, query: { enabled: !!factory } });
+  // A v1 factory has no VERSION(): it stays in use on a network until the v2 factory is configured there.
+  const ver = useReadContract({
+    address: factory,
+    abi: factoryAbiV2,
+    functionName: 'VERSION',
+    chainId,
+    query: { enabled: !!factory, retry: (n, e) => !isMissingFunction(e) && n < 3 },
+  });
+  const factoryVersion = ver.data !== undefined ? Number(ver.data) : ver.error && isMissingFunction(ver.error) ? 1 : undefined;
+  const mode = factoryVersion === 2 ? 'weights' : 'bps';
 
   if (!chainId || !factory)
     return (
@@ -65,9 +76,9 @@ export function Create() {
     );
 
   const intervalDays = preset === 'custom' ? Number(customDays) : monthsToDays(preset);
-  const total = totalBps(rows);
+  const total = rowsTotal(rows);
   // Any edit, or a fee that changed since the review, voids the review.
-  const formKey = JSON.stringify([chainId, connection.address, rows, intervalDays, graceDays, pinger.trim(), deposit.trim()]);
+  const formKey = JSON.stringify([chainId, factoryVersion, connection.address, rows, intervalDays, graceDays, pinger.trim(), deposit.trim()]);
   const reviewed = review && review.formKey === formKey && fee.data === review.feeBps ? review : null;
 
   async function submit(e: FormEvent) {
@@ -76,6 +87,7 @@ export function Create() {
     setError(null);
     const account = connection.address;
     if (!account || !chainId || !factory) return setError({ key: 'connect_first' });
+    if (factoryVersion !== 1 && factoryVersion !== 2) return setError({ key: 'err_read' });
 
     if (!Number.isInteger(intervalDays) || intervalDays < MIN_INTERVAL_DAYS || intervalDays > MAX_INTERVAL_DAYS)
       return setError({ key: 'err_interval' });
@@ -95,7 +107,7 @@ export function Create() {
       const feeBps = fee.data;
       setChecking(true);
       try {
-        const heirs = await resolveHeirs(rows, locale, chainId, [factory]);
+        const heirs = await resolveHeirs(rows, locale, chainId, [factory], mode);
         if (isFormError(heirs)) return setError(heirs);
         setReview({ formKey, heirs, feeBps });
       } finally {
@@ -133,25 +145,20 @@ export function Create() {
     // maxFeeBps is the fee the user reviewed. If the admin raises the fee before inclusion,
     // the call reverts with FeeAboveAccepted instead of charging more.
     const owner = account;
+    const args = [
+      salt,
+      pinger.trim() ? getAddress(pinger.trim()) : zeroAddress,
+      heirs.addresses,
+      heirs.weights,
+      BigInt(intervalDays * DAY),
+      BigInt(grace * DAY),
+      maxFeeBps,
+    ] as const;
     const receipt = await tx.run(
       () =>
-      write.mutateAsync({
-        account: owner,
-        address: factory as Address,
-        abi: factoryAbi,
-        functionName: 'createVault',
-        args: [
-          salt,
-          pinger.trim() ? getAddress(pinger.trim()) : zeroAddress,
-          heirs.addresses,
-          heirs.shares,
-          BigInt(intervalDays * DAY),
-          BigInt(grace * DAY),
-          maxFeeBps,
-        ],
-        value,
-        chainId,
-      }),
+        heirs.mode === 'weights'
+          ? write.mutateAsync({ account: owner, address: factory as Address, abi: factoryAbiV2, functionName: 'createVault', args, value, chainId })
+          : write.mutateAsync({ account: owner, address: factory as Address, abi: factoryAbi, functionName: 'createVault', args, value, chainId }),
       {
         address: factory,
         abi: factoryAbi,
@@ -213,7 +220,7 @@ export function Create() {
           </Panel>
 
           <Panel title={t('heirs')} icon={<Users size={20} />}>
-            <HeirsEditor rows={rows} onChange={setRows} chainId={chainId} />
+            <HeirsEditor rows={rows} onChange={setRows} chainId={chainId} mode={mode} />
             <p className="hint" style={{ marginTop: 14 }}>
               {t('heirs_hint')}
             </p>
@@ -289,7 +296,7 @@ export function Create() {
             <dt>{t('heirs')}</dt>
             <dd>{rows.length}</dd>
             <dt>{t('summary_total')}</dt>
-            <dd style={{ color: total === BPS ? 'var(--ok)' : 'var(--danger)' }}>{fmtPct(total, locale)}</dd>
+            <dd style={{ color: total.complete ? 'var(--ok)' : 'var(--danger)' }}>{fmtPct(total.bps, locale)}</dd>
             <dt>{t('silence')}</dt>
             <dd>{Number.isFinite(intervalDays) && intervalDays > 0 ? fmtDuration(intervalDays, 'day', locale) : '—'}</dd>
             <dt>{t('status_1')}</dt>
@@ -317,7 +324,7 @@ export function Create() {
                       <code className="mono" dir="ltr">
                         {a}
                       </code>{' '}
-                      <strong>{fmtPct(reviewed.heirs.shares[i] ?? 0, locale)}</strong>
+                      <strong>{fmtShare(reviewed.heirs.weights[i] ?? 0, reviewed.heirs.totalWeight, locale)}</strong>
                     </li>
                   ))}
                 </ol>
@@ -325,7 +332,7 @@ export function Create() {
             )}
             <ErrorText>{error && t(error.key, error.vars)}</ErrorText>
             <TxStatus state={tx.state} chainId={chainId} />
-            <button type="submit" className="btn btn-primary btn-lg" disabled={tx.busy || checking || fee.data === undefined}>
+            <button type="submit" className="btn btn-primary btn-lg" disabled={tx.busy || checking || fee.data === undefined || factoryVersion === undefined}>
               {reviewed ? t('confirm_sign') : t('create_btn')}
             </button>
             <p className="hint">{t('disclaimer')}</p>

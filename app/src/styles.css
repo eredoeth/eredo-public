@@ -1536,6 +1536,15 @@ main {
   gap: 10px;
   cursor: default;
 }
+.alive-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.alive-free {
+  border-radius: 999px;
+}
 .pulse {
   position: relative;
   width: 12px;
@@ -1804,6 +1813,54 @@ details.setting > div {
 }
 .letter-foot .deed-seal {
   flex: none;
+}
+
+/* ------------------------------------------------------------ heir message, NFTs */
+.letter-code {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  word-break: break-all;
+  padding: 10px 12px;
+  margin-block: 8px;
+  background: var(--field);
+  border: 1px dashed var(--accent-line);
+  border-radius: 6px;
+}
+.letter-code-blank {
+  height: 48px;
+  margin-top: 8px;
+  border-bottom: 1px solid var(--line-2);
+}
+.letter-code-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.message-open {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 12px;
+  padding: 16px 18px;
+  background: var(--paper);
+  border: 1px solid var(--line-2);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 6px;
+  line-height: 1.6;
+}
+textarea.input {
+  min-height: 140px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.nft-table td {
+  vertical-align: middle;
+}
+.nft-table .select {
+  width: auto;
+  max-width: 100%;
+  margin-top: 4px;
 }
 
 @media print {

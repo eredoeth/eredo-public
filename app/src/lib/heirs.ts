@@ -2,33 +2,39 @@ import { type Address, getAddress, isAddress, isAddressEqual, zeroAddress } from
 import { normalize, toCoinType } from 'viem/ens';
 import { getEnsAddress } from 'wagmi/actions';
 import { mainnet } from 'wagmi/chains';
-import { BPS, config, MAX_HEIRS } from '../config';
+import { config, MAX_HEIRS } from '../config';
 import type { Key } from '../i18n';
-import { bpsToPct, fmtPct } from './format';
+import { fmtPct } from './format';
+import { equalShares, type Frac, fracBps, isOne, parseShare, type ShareMode, sumShares, toBps, toWeights } from './shares';
 
+/** `pct`: the share as typed, a percentage ("33.5") or, for v2 vaults, a fraction ("1/3"). */
 export type HeirRow = { input: string; pct: string };
-export type ParsedHeirs = { chainId: number; inputs: string[]; addresses: Address[]; shares: number[] };
+/**
+ * `weights` are what the contract stores: basis points summing to 10 000 for v1 vaults, the smallest
+ * integer weights with the exact ratios for v2. `shares` keeps the reviewed text of each row.
+ */
+export type ParsedHeirs = {
+  chainId: number;
+  mode: ShareMode;
+  inputs: string[];
+  shares: string[];
+  addresses: Address[];
+  weights: number[];
+  totalWeight: number;
+};
 export type FormError = { key: Key; vars?: Record<string, string | number> };
 
 export const emptyRow = (): HeirRow => ({ input: '', pct: '' });
 
-export function pctToBps(pct: string): number {
-  const value = pct.trim().replace(',', '.');
-  // One basis point is the smallest supported share. Never round a user's choice.
-  if (!/^(?:\d{1,3}(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)) return Number.NaN;
-  const [whole, fraction = ''] = value.split('.');
-  return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+/** Running total of the rows: exact when every row parses, rounded basis points for display. */
+export function rowsTotal(rows: HeirRow[]) {
+  const { total, allValid } = sumShares(rows.map((r) => r.pct));
+  return { bps: fracBps(total), complete: allValid && isOne(total) };
 }
 
-export function totalBps(rows: HeirRow[]) {
-  return rows.reduce((sum, r) => sum + (pctToBps(r.pct) || 0), 0);
-}
-
-export function splitEqually(rows: HeirRow[]): HeirRow[] {
-  const n = rows.length;
-  const each = Math.floor(BPS / n);
-  const rest = BPS - each * n;
-  return rows.map((r, i) => ({ ...r, pct: bpsToPct(each + (i < rest ? 1 : 0)) }));
+export function splitEqually(rows: HeirRow[], mode: ShareMode = 'bps'): HeirRow[] {
+  const shares = equalShares(rows.length, mode);
+  return rows.map((r, i) => ({ ...r, pct: shares[i] ?? '' }));
 }
 
 /** Read only the requested network's record. A missing record or RPC error must never pick a different chain. */
@@ -50,11 +56,12 @@ export async function resolveHeirs(
   locale: string,
   chainId: number,
   blocked: readonly Address[] = [],
+  mode: ShareMode = 'bps',
 ): Promise<ParsedHeirs | FormError> {
   if (rows.length === 0 || rows.length > MAX_HEIRS) return { key: 'err_count' };
 
   const addresses: Address[] = [];
-  const shares: number[] = [];
+  const fracs: Frac[] = [];
   for (const [i, row] of rows.entries()) {
     const input = row.input.trim();
     let addr: Address | null = null;
@@ -71,16 +78,27 @@ export async function resolveHeirs(
     if (!isAddress(addr) || addr === zeroAddress || blocked.some((a) => isAddressEqual(a, addr))) {
       return { key: 'err_address', vars: { n: i + 1 } };
     }
-    const bps = pctToBps(row.pct);
-    if (!(bps > 0)) return { key: 'err_share' };
+    const share = parseShare(row.pct);
+    // v1 vaults store basis points: a share with no exact basis-point value (1/3) is refused, never rounded.
+    if (!share || (mode === 'bps' && toBps(share) === null)) return { key: mode === 'bps' ? 'err_share_bps' : 'err_share_v2' };
     addresses.push(getAddress(addr));
-    shares.push(bps);
+    fracs.push(share);
   }
 
   if (new Set(addresses.map((a) => a.toLowerCase())).size !== addresses.length) return { key: 'err_duplicate' };
-  const total = shares.reduce((a, b) => a + b, 0);
-  if (total !== BPS) return { key: 'err_sum', vars: { total: fmtPct(total, locale) } };
-  return { chainId, inputs: rows.map((r) => r.input.trim()), addresses, shares };
+  const { total } = sumShares(rows.map((r) => r.pct));
+  if (!isOne(total)) return { key: 'err_sum', vars: { total: fmtPct(fracBps(total), locale) } };
+  const weights = mode === 'bps' ? fracs.map((f) => toBps(f) as number) : toWeights(fracs);
+  if (!weights) return { key: 'err_share_v2' };
+  return {
+    chainId,
+    mode,
+    inputs: rows.map((r) => r.input.trim()),
+    shares: rows.map((r) => r.pct.trim()),
+    addresses,
+    weights,
+    totalWeight: weights.reduce((a, b) => a + b, 0),
+  };
 }
 
 export const isFormError = (r: ParsedHeirs | FormError): r is FormError => 'key' in r;
@@ -95,10 +113,12 @@ export async function verifyReviewedHeirs(
 ): Promise<FormError | null> {
   const changed: FormError = { key: 'err_review_changed' };
   if (reviewed.chainId !== chainId || rows.length !== reviewed.addresses.length ||
-      rows.some((row, i) => row.input.trim() !== reviewed.inputs[i] || pctToBps(row.pct) !== reviewed.shares[i])) {
+      rows.some((row, i) => row.input.trim() !== reviewed.inputs[i] || row.pct.trim() !== reviewed.shares[i])) {
     return changed;
   }
-  const current = await resolveHeirs(rows, locale, chainId, blocked);
+  const current = await resolveHeirs(rows, locale, chainId, blocked, reviewed.mode);
   if (isFormError(current)) return current;
-  return current.addresses.some((a, i) => a !== reviewed.addresses[i]) ? changed : null;
+  return current.addresses.some((a, i) => a !== reviewed.addresses[i]) || current.weights.some((w, i) => w !== reviewed.weights[i])
+    ? changed
+    : null;
 }

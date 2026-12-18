@@ -1,14 +1,20 @@
 import { useState } from 'react';
 import { Printer } from 'lucide-react';
-import { type Address, zeroAddress } from 'viem';
+import { type Address, erc1155Abi, erc721Abi, isAddressEqual, zeroAddress } from 'viem';
+import { useReadContracts } from 'wagmi';
+import { vaultAbiV2 } from '../abi';
 import { chainById, DAY, isVaultChainId, type ChainId } from '../config';
 import { DeedSeal } from '../components/Deed';
+import { letterCodeKey } from '../components/MessagePanel';
 import { GuillocheBand } from '../components/Guilloche';
 import { Logo } from '../components/Logo';
 import { Panel } from '../components/ui';
 import { useI18n } from '../i18n';
-import { fmtAmount, fmtDay, fmtDuration, fmtPct } from '../lib/format';
+import { fmtAmount, fmtDay, fmtDuration, shortAddr } from '../lib/format';
+import { parseLetterCode } from '../lib/message';
+import { fmtShare } from '../lib/shares';
 import { useAssets, useCustomTokens, useVault } from '../lib/vault';
+import { heirTelegramLink } from '../lib/worker';
 import { vaultUrl } from './Vault';
 
 export function LetterPage({ chainId, address, heir }: { chainId: number; address: Address; heir?: Address }) {
@@ -28,6 +34,15 @@ function Letter({ chainId, address, heir }: { chainId: ChainId; address: Address
   const custom = useCustomTokens(chainId, address);
   const { assets } = useAssets(chainId, address, vault?.heirs ?? [], custom.list);
   const [selected, setSelected] = useState<number>();
+  // The code of a message saved in this tab is offered; otherwise the owner types the code they noted.
+  const [code, setCode] = useState(() => {
+    try {
+      return sessionStorage.getItem(letterCodeKey(chainId, address)) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const nfts = useLetterNfts(chainId, address, vault?.version === 2 ? vault.nftCount : 0);
 
   if (isLoading)
     return (
@@ -48,6 +63,9 @@ function Letter({ chainId, address, heir }: { chainId: ChainId; address: Address
   const who = vault.heirs[idx];
   const url = vaultUrl(chainId, address, lang);
   const today = Math.floor(Date.now() / 1000);
+  const mine = who ? nfts.filter((n) => isAddressEqual(n.heir, who)) : [];
+  const codeOk = !!parseLetterCode(code);
+  const telegram = heirTelegramLink(chainId, address);
 
   return (
     <div className="wrap page">
@@ -62,6 +80,21 @@ function Letter({ chainId, address, heir }: { chainId: ChainId; address: Address
         <button type="button" className="btn btn-primary" onClick={() => window.print()}>
           <Printer size={18} /> {t('print')}
         </button>
+        {vault.messageHash && (
+          <label className="field" style={{ flexBasis: '100%' }}>
+            {t('msg_code')}
+            <input
+              dir="ltr"
+              className="input mono"
+              autoComplete="off"
+              spellCheck={false}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
+            />
+            <span className="hint">{codeOk ? t('letter_code_ok') : t('letter_code_hint')}</span>
+          </label>
+        )}
       </div>
 
       <article className="deed letter">
@@ -77,8 +110,8 @@ function Letter({ chainId, address, heir }: { chainId: ChainId; address: Address
             <strong>{t('letter_for')}</strong>{' '}
             <code dir="ltr">{who}</code>
           </p>
-          <p style={{ marginTop: 14 }}>{t('letter_intro')}</p>
-          <p className="share-line">{t('letter_share', { share: fmtPct(vault.shares[idx] ?? 0, locale) })}</p>
+          <p style={{ marginTop: 14 }}>{vault.messageHash && codeOk ? t('letter_intro_code') : t('letter_intro')}</p>
+          <p className="share-line">{t('letter_share', { share: fmtShare(vault.weights[idx] ?? 0, vault.totalWeight, locale) })}</p>
 
           <section>
             <h2>{t('letter_steps')}</h2>
@@ -132,6 +165,44 @@ function Letter({ chainId, address, heir }: { chainId: ChainId; address: Address
             </dl>
           </section>
 
+          {mine.length > 0 && (
+            <section>
+              <h2>{t('letter_nfts')}</h2>
+              <ul>
+                {mine.map((n) => (
+                  <li key={`${n.token}:${n.id}`}>
+                    <code dir="ltr">
+                      {shortAddr(n.token)} #{n.id.toString()}
+                    </code>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {vault.messageHash && (
+            <section>
+              <h2>{t('msg_title')}</h2>
+              <p>{t('letter_msg')}</p>
+              {codeOk ? (
+                <p className="letter-code mono" dir="ltr">
+                  {code.trim().toUpperCase()}
+                </p>
+              ) : (
+                <p className="letter-code-blank" aria-hidden="true" />
+              )}
+            </section>
+          )}
+
+          {telegram && (
+            <section>
+              <h2>{t('letter_tg')}</h2>
+              <code dir="ltr" className="url">
+                {telegram}
+              </code>
+            </section>
+          )}
+
           <div className="letter-foot">
             <p className="hint">{t('disclaimer')}</p>
             <DeedSeal />
@@ -141,4 +212,33 @@ function Letter({ chainId, address, heir }: { chainId: ChainId; address: Address
       </article>
     </div>
   );
+}
+
+/** NFTs of a v2 vault with the heir each one goes to (the first 100 indexed items, as on the vault page). */
+function useLetterNfts(chainId: ChainId, address: Address, count: number) {
+  const v = { address, abi: vaultAbiV2, chainId } as const;
+  const list = useReadContracts({
+    allowFailure: false,
+    contracts: [{ ...v, functionName: 'nfts', args: [0n, BigInt(Math.min(count, 100))] }],
+    query: { enabled: count > 0 },
+  });
+  const items = list.data?.[0] ?? [];
+  const details = useReadContracts({
+    contracts: items.flatMap((n) => [
+      { ...v, functionName: 'nftHeir', args: [n.token, n.id] } as const,
+      Number(n.kind) === 0
+        ? ({ address: n.token, abi: erc721Abi, functionName: 'ownerOf', args: [n.id], chainId } as const)
+        : ({ address: n.token, abi: erc1155Abi, functionName: 'balanceOf', args: [address, n.id], chainId } as const),
+    ]),
+    query: { enabled: items.length > 0 },
+  });
+  // Only items the vault still holds: the index keeps those withdrawn since.
+  return items.flatMap((n, i) => {
+    const h = details.data?.[2 * i];
+    const held = details.data?.[2 * i + 1];
+    const stillHeld =
+      held?.status === 'success' &&
+      (typeof held.result === 'bigint' ? held.result > 0n : isAddressEqual(held.result as Address, address));
+    return h?.status === 'success' && stillHeld ? [{ token: n.token, id: n.id, heir: h.result as Address }] : [];
+  });
 }

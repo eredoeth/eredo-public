@@ -1,16 +1,35 @@
 import { useEffect, useState } from 'react';
-import { type Address, erc20Abi, getAddress, isAddress, zeroAddress } from 'viem';
+import {
+  type Address,
+  BaseError,
+  ContractFunctionRevertedError,
+  ContractFunctionZeroDataError,
+  erc20Abi,
+  getAddress,
+  isAddress,
+  zeroAddress,
+} from 'viem';
 import { useBalance, useBlock, useReadContracts } from 'wagmi';
-import { factoryAbi, vaultAbi } from '../abi';
+import { factoryAbi, vaultAbiV2 } from '../abi';
 import { type ChainId, ETH_TOKEN, KNOWN_TOKENS, knownFactories, type TokenInfo } from '../config';
 
 /**
  * Core vault state. `isVault` is checked against OUR factories (current and legacy) so a look-alike
  * contract is never trusted. A failed registry read never counts as "not a vault": it stays unknown.
  */
+/** True when a read failed because the contract has no such function (an older version), not because of the RPC. */
+export function isMissingFunction(e: unknown): boolean {
+  return e instanceof BaseError && !!e.walk((x) => x instanceof ContractFunctionRevertedError || x instanceof ContractFunctionZeroDataError);
+}
+
+/**
+ * Core vault state for v1 and v2 vaults. The v2 ABI reads both: their shared functions and events are
+ * identical, and v1's uint16 shares decode as the same words as v2's uint32 weights. `version` is 1 when
+ * the vault has no VERSION() function, and undefined while unknown (never guessed from an RPC failure).
+ */
 export function useVault(chainId: ChainId, address: Address) {
   const factories = knownFactories(chainId);
-  const v = { address, abi: vaultAbi, chainId } as const;
+  const v = { address, abi: vaultAbiV2, chainId } as const;
 
   const registry = useReadContracts({
     contracts: factories.map((f) => ({ address: f, abi: factoryAbi, functionName: 'isVault' as const, args: [address] as const, chainId })),
@@ -46,12 +65,33 @@ export function useVault(chainId: ChainId, address: Address) {
     query: { enabled: isVault.data === true, refetchInterval: 30_000 },
   });
 
+  const ver = useReadContracts({
+    contracts: [{ ...v, functionName: 'VERSION' }],
+    query: { enabled: isVault.data === true, staleTime: Number.POSITIVE_INFINITY },
+  });
+  const verResult = ver.data?.[0];
+  const version =
+    verResult?.status === 'success' ? Number(verResult.result) : verResult && isMissingFunction(verResult.error) ? 1 : undefined;
+
+  const extra = useReadContracts({
+    allowFailure: false,
+    contracts: [
+      { ...v, functionName: 'messageHash' },
+      { ...v, functionName: 'messagePointer' },
+      { ...v, functionName: 'nftCount' },
+    ],
+    query: { enabled: version === 2, refetchInterval: 30_000 },
+  });
+  const x = extra.data;
+
   const d = data.data;
+  const weights = d ? d[8][1].map(Number) : [];
   return {
-    isLoading: isVault.isLoading || data.isLoading,
+    isLoading: isVault.isLoading || data.isLoading || ver.isLoading || (version === 2 && extra.isLoading),
     isVault: isVault.data,
-    error: isVault.error ?? data.error,
-    vault: d && {
+    error: isVault.error ?? data.error ?? (version === undefined ? ver.error : null),
+    vault: d && version !== undefined ? {
+      version,
       owner: d[0],
       pinger: d[1] === zeroAddress ? undefined : d[1],
       status: Number(d[2]),
@@ -61,11 +101,17 @@ export function useVault(chainId: ChainId, address: Address) {
       deadline: Number(d[6]),
       claimableFrom: Number(d[7]),
       heirs: d[8][0],
-      shares: d[8][1].map(Number),
+      /** v1: basis points summing to 10 000. v2: free weights; each heir gets weight / totalWeight. */
+      weights,
+      totalWeight: weights.reduce((a, b) => a + b, 0),
       feeBps: Number(d[9]),
       /** The ping key is refused after this time, until the owner signs with their own wallet. */
       pingerValidUntil: Number(d[10]),
-    },
+      /** v2 only. */
+      messageHash: x && x[0] !== `0x${'0'.repeat(64)}` ? x[0] : undefined,
+      messagePointer: x && x[1] !== zeroAddress ? x[1] : undefined,
+      nftCount: x ? Number(x[2]) : 0,
+    } : undefined,
   };
 }
 export type VaultData = NonNullable<ReturnType<typeof useVault>['vault']>;
@@ -139,7 +185,7 @@ export function useAssets(chainId: ChainId, vault: Address, heirs: readonly Addr
       ...tokens.flatMap((tk) =>
         heirs.map((h) => ({
           address: vault,
-          abi: vaultAbi,
+          abi: vaultAbiV2,
           functionName: 'entitlement' as const,
           args: [tk.address, h] as const,
           chainId,

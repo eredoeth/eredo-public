@@ -1,10 +1,10 @@
 import { type ReactNode, useState } from 'react';
-import { CalendarPlus, ChevronDown, CircleAlert, Coins, FileText, Settings2, TriangleAlert, Wrench } from 'lucide-react';
+import { CalendarPlus, ChevronDown, CircleAlert, Coins, FileText, Send, Settings2, TriangleAlert, Wrench } from 'lucide-react';
 import { type Address, erc20Abi, getAddress, isAddress, isAddressEqual, parseUnits, zeroAddress } from 'viem';
 import { useQueryClient } from '@tanstack/react-query';
-import { useConnection, useSendTransaction, useWriteContract } from 'wagmi';
+import { useConnection, useSendTransaction, useSignMessage, useSignTypedData, useWriteContract } from 'wagmi';
 import { readContract } from 'wagmi/actions';
-import { vaultAbi } from '../abi';
+import { vaultAbi, vaultAbiV2 } from '../abi';
 import {
   type ChainId,
   chainById,
@@ -20,13 +20,17 @@ import {
 } from '../config';
 import { Deed, type HeirShare } from '../components/Deed';
 import { HeirsEditor } from '../components/HeirsEditor';
+import { MessagePanel } from '../components/MessagePanel';
+import { NftPanel } from '../components/NftPanel';
 import { Addr, ErrorText, Panel, TxStatus } from '../components/ui';
 import { useI18n } from '../i18n';
-import { bpsToPct, fmtAmount, fmtDate, fmtDuration, fmtPct } from '../lib/format';
+import { fmtAmount, fmtDate, fmtDuration, fmtPct } from '../lib/format';
 import { type FormError, type HeirRow, isFormError, type ParsedHeirs, resolveHeirs, verifyReviewedHeirs } from '../lib/heirs';
 import { downloadReminder } from '../lib/ics';
-import { useTx } from '../lib/tx';
+import { fmtShare, shareInput } from '../lib/shares';
+import { TxFailure, useTx } from '../lib/tx';
 import { type Asset, useAssets, useChainNow, useCustomTokens, useVault, type VaultData } from '../lib/vault';
+import { linkTelegram, PING_TYPES, pingDomain, relayAvailable, relayPing, telegramAvailable, WorkerError } from '../lib/worker';
 import { href } from '../router';
 
 const same = (a?: string, b?: string) => !!a && !!b && isAddressEqual(a as Address, b as Address);
@@ -57,6 +61,9 @@ function VaultView({ chainId, address }: { chainId: ChainId; address: Address })
   const { assets } = useAssets(chainId, address, vault?.heirs ?? [], custom.list);
   const write = useWriteContract();
   const claimTx = useTx(chainId);
+  // Owned here, not by SettingsPanel: a successful save changes the on-chain settings, which remounts
+  // SettingsPanel (see settingsKey) and would otherwise wipe the "Done" message it just earned.
+  const settingsTx: SettingsTx = { heirs: useTx(chainId), timing: useTx(chainId), pinger: useTx(chainId) };
 
   if (isLoading)
     return (
@@ -75,7 +82,8 @@ function VaultView({ chainId, address }: { chainId: ChainId; address: Address })
   const isPinger = same(me, vault.pinger);
   const alive = vault.status !== VaultStatus.Claimable;
   const claimable = !alive;
-  const heirs: HeirShare[] = vault.heirs.map((a, i) => ({ address: a, bps: vault.shares[i] ?? 0 }));
+  const heirs: HeirShare[] = vault.heirs.map((a, i) => ({ address: a, weight: vault.weights[i] ?? 0, total: vault.totalWeight }));
+  const v2 = vault.version >= 2;
   const shown = assets.filter((a) => a.address === zeroAddress || a.balance > 0n || a.entitled.some((x) => x > 0n));
 
   const claim = (token: Address, heir: Address) =>
@@ -93,7 +101,7 @@ function VaultView({ chainId, address }: { chainId: ChainId; address: Address })
       match: (a) => same(a.token as string, token),
     });
   // Remount the settings forms whenever the on-chain configuration changes, so no form keeps stale values.
-  const settingsKey = [vault.heirs.join(), vault.shares.join(), vault.interval, vault.grace, vault.pinger ?? ''].join('|');
+  const settingsKey = [vault.heirs.join(), vault.weights.join(), vault.interval, vault.grace, vault.pinger ?? ''].join('|');
 
   const heirDetail = (_h: HeirShare, i: number) => (
     <div className="amounts" style={{ marginTop: 8 }}>
@@ -175,14 +183,22 @@ function VaultView({ chainId, address }: { chainId: ChainId; address: Address })
 
       {isOwner ? (
         <div className="vault-grid">
-          <AssetsPanel chainId={chainId} address={address} assets={assets} canManage={alive} status={vault.status} onAddToken={custom.add} />
           <div className="stack">
-            {alive && <SettingsPanel key={settingsKey} chainId={chainId} address={address} vault={vault} />}
+            <AssetsPanel chainId={chainId} address={address} assets={assets} canManage={alive} status={vault.status} onAddToken={custom.add} />
+            {v2 && <NftPanel chainId={chainId} address={address} vault={vault} isOwner alive={alive} />}
+          </div>
+          <div className="stack">
+            {alive && <SettingsPanel key={settingsKey} chainId={chainId} address={address} vault={vault} txs={settingsTx} />}
+            {v2 && <MessagePanel chainId={chainId} address={address} vault={vault} isOwner alive={alive} now={now} />}
             <ToolsPanel chainId={chainId} address={address} vault={vault} />
           </div>
         </div>
       ) : (
-        <AssetsPanel chainId={chainId} address={address} assets={assets} canManage={false} status={vault.status} onAddToken={custom.add} />
+        <>
+          <AssetsPanel chainId={chainId} address={address} assets={assets} canManage={false} status={vault.status} onAddToken={custom.add} />
+          {v2 && <NftPanel chainId={chainId} address={address} vault={vault} isOwner={false} alive={alive} />}
+          {v2 && <MessagePanel chainId={chainId} address={address} vault={vault} isOwner={false} alive={alive} now={now} />}
+        </>
       )}
     </div>
   );
@@ -193,8 +209,34 @@ function VaultView({ chainId, address }: { chainId: ChainId; address: Address })
 function AlivePanel(props: { chainId: ChainId; address: Address; vault: VaultData; isOwner: boolean; now: number }) {
   const { chainId, address, vault, isOwner, now } = props;
   const { t, locale } = useI18n();
+  const me = useConnection().address;
   const write = useWriteContract();
+  const signTyped = useSignTypedData();
   const tx = useTx(chainId);
+  const free = vault.version >= 2 && relayAvailable(chainId);
+
+  /** EIP-712 check-in: the wallet signs, the Eredo relayer sends it and pays the gas. Same Pinged event as a ping. */
+  const freePing = () =>
+    tx.run(
+      async () => {
+        if (!me) throw new Error('Wallet not connected');
+        const nonce = await readContract(config, { address, abi: vaultAbiV2, functionName: 'nonces', args: [me], chainId });
+        const deadline = BigInt(Math.floor(Date.now() / 1000) + 30 * 60);
+        const signature = await signTyped.mutateAsync({
+          domain: pingDomain(chainId, address),
+          types: PING_TYPES,
+          primaryType: 'Ping',
+          message: { signer: me, nonce, deadline },
+        });
+        try {
+          return await relayPing({ chainId, vault: address, signer: me, deadline, signature });
+        } catch (e) {
+          if (e instanceof WorkerError) throw new TxFailure(e.status === 429 ? 'relay_limit' : 'err_relay');
+          throw e;
+        }
+      },
+      { address, abi: vaultAbiV2, eventName: 'Pinged' },
+    );
   // The contract refuses the ping key strictly after pingerValidUntil (only the owner's own wallet renews it),
   // and refuses every ping once the vault is claimable. The key's real cutoff is the earlier of the two.
   const keyCutoff = Math.min(vault.pingerValidUntil, vault.claimableFrom);
@@ -214,22 +256,30 @@ function AlivePanel(props: { chainId: ChainId; address: Address; vault: VaultDat
             <p className="hint">{t('pinger_until', { date: until })}</p>
           ))}
         <TxStatus state={tx.state} chainId={chainId} />
+        {free && <p className="hint">{t('alive_free_hint')}</p>}
       </div>
-      <button
-        type="button"
-        className="alive-btn"
-        disabled={tx.busy || (keyExpired && !isOwner)}
-        onClick={() =>
-          tx.run(() => write.mutateAsync({ address, abi: vaultAbi, functionName: 'ping', chainId }), {
-            address,
-            abi: vaultAbi,
-            eventName: 'Pinged',
-          })
-        }
-      >
-        <span className="pulse" />
-        {t('alive_btn')}
-      </button>
+      <div className="alive-actions">
+        <button
+          type="button"
+          className="alive-btn"
+          disabled={tx.busy || (keyExpired && !isOwner)}
+          onClick={() =>
+            tx.run(() => write.mutateAsync({ address, abi: vaultAbi, functionName: 'ping', chainId }), {
+              address,
+              abi: vaultAbi,
+              eventName: 'Pinged',
+            })
+          }
+        >
+          <span className="pulse" />
+          {t('alive_btn')}
+        </button>
+        {free && (
+          <button type="button" className="btn btn-sm alive-free" disabled={tx.busy || (keyExpired && !isOwner)} onClick={freePing}>
+            {t('alive_free')}
+          </button>
+        )}
+      </div>
     </section>
   );
 }
@@ -473,9 +523,12 @@ function WithdrawForm({ chainId, address, assets }: { chainId: ChainId; address:
 
 // ---------------------------------------------------------------- settings (owner, alive)
 
-function Setting({ title, children }: { title: string; children: ReactNode }) {
+type SettingsTx = Record<'heirs' | 'timing' | 'pinger', ReturnType<typeof useTx>>;
+
+/** `active`: a transaction of this section is pending or just finished, so a remount must keep it open. */
+function Setting({ title, active, children }: { title: string; active?: boolean; children: ReactNode }) {
   return (
-    <details className="setting">
+    <details className="setting" open={active || undefined}>
       <summary>
         {title}
         <ChevronDown size={18} />
@@ -485,15 +538,14 @@ function Setting({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function SettingsPanel({ chainId, address, vault }: { chainId: ChainId; address: Address; vault: VaultData }) {
+function SettingsPanel({ chainId, address, vault, txs }: { chainId: ChainId; address: Address; vault: VaultData; txs: SettingsTx }) {
   const { t, locale } = useI18n();
   const write = useWriteContract();
   const queryClient = useQueryClient();
-  const heirsTx = useTx(chainId);
-  const timingTx = useTx(chainId);
-  const pingerTx = useTx(chainId);
+  const { heirs: heirsTx, timing: timingTx, pinger: pingerTx } = txs;
 
-  const [rows, setRows] = useState<HeirRow[]>(() => vault.heirs.map((h, i) => ({ input: h, pct: bpsToPct(vault.shares[i] ?? 0) })));
+  const mode = vault.version >= 2 ? 'weights' : 'bps';
+  const [rows, setRows] = useState<HeirRow[]>(() => vault.heirs.map((h, i) => ({ input: h, pct: shareInput(vault.weights[i] ?? 0, vault.totalWeight) })));
   const [heirsError, setHeirsError] = useState<FormError | null>(null);
   // Two steps, as at creation: resolve and show the full list, then sign exactly that list.
   const [heirsReview, setHeirsReview] = useState<{ rowsKey: string; heirs: ParsedHeirs } | null>(null);
@@ -509,11 +561,11 @@ function SettingsPanel({ chainId, address, vault }: { chainId: ChainId; address:
   async function changedOnChain(): Promise<boolean> {
     try {
       const read = <F extends 'heirs' | 'interval' | 'grace' | 'pinger'>(functionName: F) =>
-        readContract(config, { address, abi: vaultAbi, functionName, chainId });
+        readContract(config, { address, abi: vaultAbiV2, functionName, chainId });
       const [h, interval, grace, pinger] = await Promise.all([read('heirs'), read('interval'), read('grace'), read('pinger')]);
       const changed =
         h[0].join() !== vault.heirs.join() ||
-        h[1].map(Number).join() !== vault.shares.join() ||
+        h[1].map(Number).join() !== vault.weights.join() ||
         Number(interval) !== vault.interval ||
         Number(grace) !== vault.grace ||
         (pinger === zeroAddress ? undefined : pinger) !== vault.pinger;
@@ -531,7 +583,7 @@ function SettingsPanel({ chainId, address, vault }: { chainId: ChainId; address:
 
   return (
     <Panel title={t('settings')} icon={<Settings2 size={20} />}>
-      <Setting title={t('edit_heirs')}>
+      <Setting title={t('edit_heirs')} active={heirsTx.state.status !== 'idle'}>
         <form
           className="stack"
           style={{ gap: 12 }}
@@ -541,7 +593,7 @@ function SettingsPanel({ chainId, address, vault }: { chainId: ChainId; address:
             setChecking(true);
             try {
               if (!heirsReviewed) {
-                const parsed = await resolveHeirs(rows, locale, chainId, [address]);
+                const parsed = await resolveHeirs(rows, locale, chainId, [address], mode);
                 if (isFormError(parsed)) return setHeirsError(parsed);
                 return setHeirsReview({ rowsKey, heirs: parsed });
               }
@@ -554,13 +606,17 @@ function SettingsPanel({ chainId, address, vault }: { chainId: ChainId; address:
               setChecking(false);
             }
             const reviewed = heirsReviewed;
+            const args = [reviewed.addresses, reviewed.weights] as const;
             await heirsTx.run(
-              () => write.mutateAsync({ address, abi: vaultAbi, functionName: 'setHeirs', args: [reviewed.addresses, reviewed.shares], chainId }),
-              { address, abi: vaultAbi, eventName: 'HeirsSet' },
+              () =>
+                reviewed.mode === 'weights'
+                  ? write.mutateAsync({ address, abi: vaultAbiV2, functionName: 'setHeirs', args, chainId })
+                  : write.mutateAsync({ address, abi: vaultAbi, functionName: 'setHeirs', args, chainId }),
+              { address, abi: reviewed.mode === 'weights' ? vaultAbiV2 : vaultAbi, eventName: 'HeirsSet' },
             );
           }}
         >
-          <HeirsEditor rows={rows} onChange={setRows} chainId={chainId} />
+          <HeirsEditor rows={rows} onChange={setRows} chainId={chainId} mode={mode} />
           {heirsReviewed && (
             <div className="stack" style={{ gap: 8 }}>
               <p className="hint">{t('review_hint')}</p>
@@ -570,7 +626,7 @@ function SettingsPanel({ chainId, address, vault }: { chainId: ChainId; address:
                     <code className="mono" dir="ltr">
                       {a}
                     </code>{' '}
-                    <strong>{fmtPct(heirsReviewed.shares[i] ?? 0, locale)}</strong>
+                    <strong>{fmtShare(heirsReviewed.weights[i] ?? 0, heirsReviewed.totalWeight, locale)}</strong>
                   </li>
                 ))}
               </ol>
@@ -584,7 +640,7 @@ function SettingsPanel({ chainId, address, vault }: { chainId: ChainId; address:
         </form>
       </Setting>
 
-      <Setting title={t('timing')}>
+      <Setting title={t('timing')} active={timingTx.state.status !== 'idle'}>
         <form
           className="stack"
           style={{ gap: 12 }}
@@ -620,7 +676,7 @@ function SettingsPanel({ chainId, address, vault }: { chainId: ChainId; address:
         </form>
       </Setting>
 
-      <Setting title={t('ping_key')}>
+      <Setting title={t('ping_key')} active={pingerTx.state.status !== 'idle'}>
         <form
           className="stack"
           style={{ gap: 12 }}
@@ -653,8 +709,10 @@ function SettingsPanel({ chainId, address, vault }: { chainId: ChainId; address:
 // ---------------------------------------------------------------- tools
 
 function ToolsPanel({ chainId, address, vault }: { chainId: ChainId; address: Address; vault: VaultData }) {
-  const { t, lang } = useI18n();
+  const { t, lang, locale } = useI18n();
   const url = vaultUrl(chainId, address, lang);
+  const sign = useSignMessage();
+  const [tg, setTg] = useState<{ busy?: boolean; link?: string; error?: string }>({});
   return (
     <Panel title={t('tools')} icon={<Wrench size={20} />}>
       <div className="row">
@@ -667,11 +725,32 @@ function ToolsPanel({ chainId, address, vault }: { chainId: ChainId; address: Ad
               description: t('ics_desc', { url }),
               url,
               intervalDays: vault.interval / DAY,
+              deadline: vault.deadline,
+              deadlineTitle: t('ics_deadline_title', { date: fmtDate(vault.deadline, locale) }),
             })
           }
         >
           <CalendarPlus size={18} /> {t('ics')}
         </button>
+        {telegramAvailable && (
+          <button
+            type="button"
+            className="btn"
+            disabled={tg.busy}
+            onClick={async () => {
+              setTg({ busy: true });
+              try {
+                const r = await linkTelegram(chainId, address, (message) => sign.mutateAsync({ message }));
+                setTg({ link: r.link });
+                window.open(r.link, '_blank', 'noopener,noreferrer');
+              } catch (e) {
+                setTg({ error: e instanceof WorkerError ? t('tg_error') : '' });
+              }
+            }}
+          >
+            <Send size={18} /> {t('tg_owner')}
+          </button>
+        )}
         <a className="btn" href={href.letter(chainId, address)}>
           <FileText size={18} /> {t('letter')}
         </a>
@@ -679,6 +758,19 @@ function ToolsPanel({ chainId, address, vault }: { chainId: ChainId; address: Ad
       <p className="hint" style={{ marginTop: 10 }}>
         {t('ics_hint')}
       </p>
+      {telegramAvailable && (
+        <p className="hint" style={{ marginTop: 6 }}>
+          {t('tg_owner_hint')}
+        </p>
+      )}
+      {tg.link && (
+        <p style={{ marginTop: 6 }}>
+          <a className="btn btn-link" href={tg.link} target="_blank" rel="noreferrer">
+            {t('tg_open')}
+          </a>
+        </p>
+      )}
+      <ErrorText>{tg.error}</ErrorText>
     </Panel>
   );
 }
