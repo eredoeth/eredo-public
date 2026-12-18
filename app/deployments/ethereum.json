@@ -1,0 +1,19 @@
+{
+  "chainId": 1,
+  "transactionHash": "0xe8d59889f09136219e19f40b1d1f7dc793159b5728bbcc01d0c2a700e703b640",
+  "blockNumber": 26652207,
+  "blockHash": "0xaa41048ba623b33e3f03a5b84ecbbe8481cec0a60bc761ecd87ba75096d523ef",
+  "blockTime": "2026-12-17T19:38:59.000Z",
+  "sender": "0xF87823B80c958C7cb2cee02FEcdfd1f72570621c",
+  "proxy": "0x4e59b44847b379578588920cA78FbF26c0B4956C",
+  "inputKeccak256": "0xa2395eda4761a3fe46a4b4f0264685853c79258fb7b6f694c14edd6c411cd2d2",
+  "factory": "0xD9252EEefbd6c6aCAF27D9f992Aa3eA31B7f280c",
+  "implementation": "0xA257d11136b3a88B242b1b2957589CeE0263a8aC",
+  "initialOwner": "0x2a17aeC87Bc73A4438ec9A37B60215F9D1CEaCd2",
+  "initialFeeBps": 30,
+  "factoryRuntimeKeccak256": "0x4d854e1283b63a86ed85553681198d1b9276b141a6facbae50892333abffc71e",
+  "implementationRuntimeKeccak256": "0xc6ffabac2bc0ab9234dbcd06d905e95c0da57c531c7f9f00c87211422d24b651",
+  "gasUsed": "2793619",
+  "effectiveGasPriceWei": "466424174",
+  "totalNetworkFeeWei": "1303011434545706"
+}

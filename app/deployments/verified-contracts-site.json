@@ -1,0 +1,16 @@
+{
+  "name": "eredo-verified-contracts-2026-12-18",
+  "websiteCid": "bafybeif2ocuk2rdsio7zdjxdkdquwdnhzbzxzclezdkfrhjd54tepomiwy",
+  "websitePinnedAt": "2026-12-18T14:10:20.097Z",
+  "previousCid": "bafybeigopuxh2o7xzy45dxn7dptyjyvyxr7khq6anlftozuwewltsymagi",
+  "files": 125,
+  "bytes": 6011981,
+  "chains": [
+    8453,
+    1
+  ],
+  "sha256": {
+    "eredo-verified-contracts.zip": "5b95ac963e2db644924336756bb41026d6589de924d8f2233e0d08490172f3c7",
+    "eredo-verified-contracts.car": "471476e628e2fb15185cf6a76480916d6fef8b664e4081ad86bc47eb42737644"
+  }
+}

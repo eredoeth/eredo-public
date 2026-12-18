@@ -1,0 +1,62 @@
+import { useEffect, useState } from 'react';
+import { ArrowUpRight, Check, CodeXml, Copy, FileCheck2, FlaskConical, Globe } from 'lucide-react';
+import { useI18n } from '../i18n';
+import { publicRepo, siteCid } from '../lib/publication';
+
+const resources = [
+  ['GitHub', 'tree/main/contracts/src', CodeXml],
+  ['tests', 'tree/main/contracts/test', FlaskConical],
+  ['review_report', 'blob/main/REVIEW.md', FileCheck2],
+  ['IPFS · CID', 'blob/main/IPFS.md', Globe],
+] as const;
+
+export function Transparency() {
+  const { t, locale } = useI18n();
+  const [cid, setCid] = useState(() => siteCid(new URL(location.href)));
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (cid) return;
+    const ctrl = new AbortController();
+    const url = new URL(location.pathname, location.origin);
+    fetch(url, { method: 'HEAD', redirect: 'error', signal: ctrl.signal })
+      .then((r) => { if (r.ok && !ctrl.signal.aborted) setCid(siteCid(url, r.headers.get('x-ipfs-path'))); })
+      .catch(() => { /* The public release record stays available without gateway headers. */ });
+    return () => ctrl.abort();
+  }, [cid]);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(Date.UTC(2026, 11, 17));
+  return (
+    <div className="public-record">
+      <p>{t('review_status', { date })}</p>
+      <div className="public-links">
+        {resources.map(([key, path, Icon]) => (
+          <a key={key} href={publicRepo + '/' + path} target="_blank" rel="noopener noreferrer">
+            <Icon size={18} aria-hidden="true" />
+            <bdi>{key === 'tests' || key === 'review_report' ? t(key) : key}</bdi>
+            <ArrowUpRight size={15} aria-hidden="true" />
+          </a>
+        ))}
+      </div>
+      {cid && (
+        <div className="site-cid">
+          <code dir="ltr">ipfs://{cid}</code>
+          <button type="button" aria-live="polite" onClick={async (event) => {
+            const code = event.currentTarget.previousElementSibling;
+            try {
+              await navigator.clipboard.writeText('ipfs://' + cid);
+              setCopied(true);
+            } catch {
+              if (code) window.getSelection()?.selectAllChildren(code);
+            }
+          }}>
+            {copied ? <Check size={16} /> : <Copy size={16} />}{t(copied ? 'copied' : 'copy')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

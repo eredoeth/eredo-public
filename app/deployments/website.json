@@ -1,0 +1,25 @@
+{
+  "chains": [
+    8453,
+    1
+  ],
+  "websiteCid": "bafybeigopuxh2o7xzy45dxn7dptyjyvyxr7khq6anlftozuwewltsymagi",
+  "websitePinnedAt": "2026-12-17T20:01:39.013Z",
+  "previousCid": "bafybeihl2sae4phhldr34ofspcnt2c6l3as3o3bx6hbu6tqzrmfhjfxq5a",
+  "ensUpdate": {
+    "chainId": 1,
+    "name": "eredo.eth",
+    "resolver": "0xeA2d89CFf0bAfCaa8d587f636851D6F65a8e253A",
+    "transactionHash": "0xccb3fbb97f07c872f726aa16024bcc63074006fea67fdb83122d1f8590093cf9",
+    "blockNumber": 26652332,
+    "blockHash": "0xd946379dbd065e77b8adacff95928865acef5194e36e3e6e68e6626f268162ba",
+    "blockTime": "2026-12-17T20:04:11.000Z",
+    "recipient": "0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3",
+    "inputKeccak256": "0xfaa920e107013fdf3699f9d0b57877d4220290e348738baedb21e4f78ede44e9",
+    "sender": "0xF87823B80c958C7cb2cee02FEcdfd1f72570621c"
+  },
+  "sha256": {
+    "eredo-base-ethereum.car": "48f94916bd1c30e72c4efd5fff6f086047176ca050aa35c834f9b13d4cdaf7e4",
+    "eredo-base-ethereum.zip": "7a62d1f5dbfe5fa05beb37ad2440ce127e762aee815c5bd3b5a2cf2cd5530c9e"
+  }
+}
