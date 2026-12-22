@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { concat, createPublicClient, encodeAbiParameters, formatEther, getContractAddress, http, keccak256,
   parseAbi, serializeTransaction, size, stringToHex, toHex } from 'viem';
 import { base, mainnet } from 'viem/chains';
-import { inspect, predict } from '../deployments.mjs';
+import { inspect, predict, v2Plan } from '../deployments.mjs';
 
 export const safe = '0x2a17aeC87Bc73A4438ec9A37B60215F9D1CEaCd2';
 export const sender = '0xF87823B80c958C7cb2cee02FEcdfd1f72570621c';
@@ -27,16 +27,26 @@ const abi = parseAbi([
 ]);
 
 export function deploymentData(artifacts) {
-  const data = concat([keccak256(stringToHex('eredo.VaultFactory.v1')), artifacts.factory.bytecode.object,
+  const v2 = artifacts.version === 2 ? v2Plan() : undefined;
+  const data = concat([keccak256(stringToHex('eredo.VaultFactory.v' + (v2 ? '2' : '1'))), artifacts.factory.bytecode.object,
     encodeAbiParameters([{ type: 'address' }, { type: 'uint16' }], [safe, 30])]);
-  assert.equal(keccak256(data), '0xa2395eda4761a3fe46a4b4f0264685853c79258fb7b6f694c14edd6c411cd2d2');
-  assert.equal(predict(artifacts.factory, safe, 30), factory);
-  assert.equal(getContractAddress({ from: factory, nonce: 1n }), implementation);
+  assert.equal(keccak256(data), v2?.dataHash ?? '0xa2395eda4761a3fe46a4b4f0264685853c79258fb7b6f694c14edd6c411cd2d2');
+  assert.equal(predict(artifacts.factory, safe, 30, artifacts.version), v2?.factory ?? factory);
+  assert.equal(getContractAddress({ from: v2?.factory ?? factory, nonce: 1n }), v2?.implementation ?? implementation);
+  if (v2) {
+    assert.ok(v2.safe === safe && v2.sender === sender && v2.proxy === proxy && v2.feeBps === 30);
+    assert.ok(Number.isSafeInteger(v2.gasLimit) && v2.gasLimit > 0 && v2.gasLimit < 8000000);
+  }
   return data;
 }
 
 export async function checkNetwork(id, artifacts) {
   assert.ok(id === 1 || id === 8453);
+  const release = artifacts.version === 2 ? v2Plan() : {factory, implementation, gasLimit:4085667};
+  return inspectPlan(id, artifacts, release);
+}
+
+async function inspectPlan(id, artifacts, {factory, implementation, gasLimit: limit}) {
   const chain = id === 1 ? mainnet : base;
   const rpc = id === 1 ? 'https://ethereum-rpc.publicnode.com' : 'https://base-rpc.publicnode.com';
   const client = createPublicClient({chain, transport: http(rpc, {retryCount: 1, timeout: 10000, batch: {wait: 10}})});
@@ -68,11 +78,11 @@ export async function checkNetwork(id, artifacts) {
     client.getBalance({address: sender, blockTag: 'pending'}),
   ]);
   assert.equal(simulation.data?.toLowerCase(),factory.toLowerCase());
-  assert.ok(gas > 0n && gas <= 4085667n);
+  assert.ok(gas > 0n && gas <= BigInt(limit));
   // Use the chain's EIP-1559 estimate. Check the current base fee again in the wallet before sending.
   const { maxFeePerGas: maxFee, maxPriorityFeePerGas: tip } = fees;
   assert.ok(maxFee >= block.baseFeePerGas + tip);
-  const gasLimit = 4085667n; // foundry dry-run limit for the reviewed build
+  const gasLimit = BigInt(limit); // foundry dry-run limit for the reviewed build
   let extra = 0n, reserve = 0n;
   if (id === 8453) {
     const unsigned = serializeTransaction({chainId: id, type: 'eip1559', to: proxy, value: 0n, data,

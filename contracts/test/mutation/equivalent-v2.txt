@@ -1,0 +1,132 @@
+# Reviewed equivalent mutants of InheritanceVaultV2 and VaultFactoryV2 (V2 candidate, not deployed).
+#
+# Every mutant below survived the tests and was reviewed as equivalent: it cannot change any
+# observable behaviour. test/mutation/survivors.sh fails CI on any survivor missing from this list.
+# Entries carry line numbers, so a change to the contract needs a new review of this list.
+
+# Status is an enum and Claimable is its last value: `== Claimable` equals `>= Claimable`, and `!= Claimable` equals `< Claimable`.
+InheritanceVaultV2 | [ROR] Line 156: 'status() == Status.Claimable' ==> 'status() >= Status.Claimable'
+InheritanceVaultV2 | [ROR] Line 308: 'status() != Status.Claimable' ==> 'status() < Status.Claimable'
+InheritanceVaultV2 | [ROR] Line 318: 'status() != Status.Claimable' ==> 'status() < Status.Claimable'
+InheritanceVaultV2 | [ROR] Line 333: 'status() != Status.Claimable' ==> 'status() < Status.Claimable'
+InheritanceVaultV2 | [ROR] Line 345: 'status() != Status.Claimable' ==> 'status() < Status.Claimable'
+InheritanceVaultV2 | [ROR] Line 451: 'status() != Status.Claimable' ==> 'status() < Status.Claimable'
+InheritanceVaultV2 | [ROR] Line 510: 'status() == Status.Claimable' ==> 'status() >= Status.Claimable'
+
+# Unsigned values: `== 0` equals `<= 0`, `!= 0` equals `> 0`.
+InheritanceVaultV2 | [ROR] Line 253: 'n == 0 || n > MAX_NFT_BATCH || n != ids.length || n != heirs_.length' ==> 'n <= 0 || n > MAX_NFT_BATCH || n != ids.length || n != heirs_.length'
+InheritanceVaultV2 | [ROR] Line 257: 'h != address(0) && weightOf[h] == 0' ==> 'h != address(0) && weightOf[h] <= 0'
+InheritanceVaultV2 | [ROR] Line 285: 'data.length == 0 || data.length > MAX_MESSAGE_BYTES' ==> 'data.length <= 0 || data.length > MAX_MESSAGE_BYTES'
+InheritanceVaultV2 | [ROR] Line 312: 'amount == 0' ==> 'amount <= 0'
+InheritanceVaultV2 | [ROR] Line 325: 'total == 0' ==> 'total <= 0'
+InheritanceVaultV2 | [ROR] Line 349: 'amount == 0' ==> 'amount <= 0'
+InheritanceVaultV2 | [ROR] Line 371: 'value != 0' ==> 'value > 0'
+InheritanceVaultV2 | [ROR] Line 384: 'values[i] != 0' ==> 'values[i] > 0'
+InheritanceVaultV2 | [ROR] Line 399: 'IERC1155(token).balanceOf(address(this), id) == 0' ==> 'IERC1155(token).balanceOf(address(this), id) <= 0'
+InheritanceVaultV2 | [ROR] Line 521: 'amount == 0' ==> 'amount <= 0'
+InheritanceVaultV2 | [ROR] Line 528: 'fee != 0 && !_trySend(token, factory, fee)' ==> 'fee > 0 && !_trySend(token, factory, fee)'
+InheritanceVaultV2 | [ROR] Line 537: 'weight == 0' ==> 'weight <= 0'
+InheritanceVaultV2 | [ROR] Line 549: 'n == 0 || n > MAX_HEIRS || n != weights_.length' ==> 'n <= 0 || n > MAX_HEIRS || n != weights_.length'
+InheritanceVaultV2 | [ROR] Line 561: 'h == address(0) || _isReserved(h) || w == 0 || weightOf[h] != 0' ==> 'h == address(0) || _isReserved(h) || w == 0 || weightOf[h] > 0'
+InheritanceVaultV2 | [ROR] Line 659: 'amount == 0' ==> 'amount <= 0'
+VaultFactoryV2 | [ROR] Line 91: 'msg.value != 0 && !LowLevelCall.callNoReturn(vault, msg.value, "")' ==> 'msg.value > 0 && !LowLevelCall.callNoReturn(vault, msg.value, "")'
+
+# Loop counters start at 0 and step by one: `i < n` equals `i != n`.
+InheritanceVaultV2 | [ROR] Line 254: 'i < n' ==> 'i != n'
+InheritanceVaultV2 | [ROR] Line 321: 'i < n' ==> 'i != n'
+InheritanceVaultV2 | [ROR] Line 383: 'i < n' ==> 'i != n'
+InheritanceVaultV2 | [ROR] Line 444: 'i < list.length' ==> 'i != list.length'
+InheritanceVaultV2 | [ROR] Line 486: 'i < n' ==> 'i != n'
+InheritanceVaultV2 | [ROR] Line 552: 'i < old' ==> 'i != old'
+InheritanceVaultV2 | [ROR] Line 558: 'i < n' ==> 'i != n'
+VaultFactoryV2 | [ROR] Line 98: 'i < heirs.length' ==> 'i != heirs.length'
+VaultFactoryV2 | [ROR] Line 177: 'i < n' ==> 'i != n'
+
+# `++i` and `i++` as a loop increment statement are the same.
+InheritanceVaultV2 | [UOR] Line 254: '++i' ==> 'i++'
+InheritanceVaultV2 | [UOR] Line 321: '++i' ==> 'i++'
+InheritanceVaultV2 | [UOR] Line 383: '++i' ==> 'i++'
+InheritanceVaultV2 | [UOR] Line 444: '++i' ==> 'i++'
+InheritanceVaultV2 | [UOR] Line 486: '++i' ==> 'i++'
+InheritanceVaultV2 | [UOR] Line 552: '++i' ==> 'i++'
+VaultFactoryV2 | [UOR] Line 98: '++i' ==> 'i++'
+VaultFactoryV2 | [UOR] Line 177: '++i' ==> 'i++'
+
+# Width or storage class only: the value always fits the narrower type, and a constant turned immutable keeps its value and its ABI encoding.
+InheritanceVaultV2 | [SBR] Line 63: 'uint256 public constant VERSION = 2' ==> 'uint256 public immutable VERSION = 2'
+InheritanceVaultV2 | [SBR] Line 63: 'uint256 public constant VERSION = 2' ==> 'uint128 public constant VERSION = 2'
+InheritanceVaultV2 | [SBR] Line 64: 'address public constant ETH = address(0)' ==> 'address public immutable ETH = address(0)'
+InheritanceVaultV2 | [SBR] Line 65: 'uint256 public constant BPS = 10_000' ==> 'uint256 public immutable BPS = 10_000'
+InheritanceVaultV2 | [SBR] Line 65: 'uint256 public constant BPS = 10_000' ==> 'uint128 public constant BPS = 10_000'
+InheritanceVaultV2 | [SBR] Line 66: 'uint256 public constant MAX_HEIRS = 20' ==> 'uint256 public immutable MAX_HEIRS = 20'
+InheritanceVaultV2 | [SBR] Line 66: 'uint256 public constant MAX_HEIRS = 20' ==> 'uint128 public constant MAX_HEIRS = 20'
+InheritanceVaultV2 | [SBR] Line 67: 'uint64 public constant MIN_INTERVAL = 30 days' ==> 'uint64 public immutable MIN_INTERVAL = 30 days'
+InheritanceVaultV2 | [SBR] Line 67: 'uint64 public constant MIN_INTERVAL = 30 days' ==> 'uint32 public constant MIN_INTERVAL = 30 days'
+InheritanceVaultV2 | [SBR] Line 68: 'uint64 public constant MAX_INTERVAL = 3650 days' ==> 'uint64 public immutable MAX_INTERVAL = 3650 days'
+InheritanceVaultV2 | [SBR] Line 68: 'uint64 public constant MAX_INTERVAL = 3650 days' ==> 'uint32 public constant MAX_INTERVAL = 3650 days'
+InheritanceVaultV2 | [SBR] Line 69: 'uint64 public constant MIN_GRACE = 7 days' ==> 'uint64 public immutable MIN_GRACE = 7 days'
+InheritanceVaultV2 | [SBR] Line 69: 'uint64 public constant MIN_GRACE = 7 days' ==> 'uint32 public constant MIN_GRACE = 7 days'
+InheritanceVaultV2 | [SBR] Line 70: 'uint64 public constant MAX_GRACE = 365 days' ==> 'uint64 public immutable MAX_GRACE = 365 days'
+InheritanceVaultV2 | [SBR] Line 70: 'uint64 public constant MAX_GRACE = 365 days' ==> 'uint32 public constant MAX_GRACE = 365 days'
+InheritanceVaultV2 | [SBR] Line 73: 'uint256 public constant PINGER_REACH = 2' ==> 'uint256 public immutable PINGER_REACH = 2'
+InheritanceVaultV2 | [SBR] Line 73: 'uint256 public constant PINGER_REACH = 2' ==> 'uint128 public constant PINGER_REACH = 2'
+InheritanceVaultV2 | [SBR] Line 74: 'uint256 public constant MAX_MESSAGE_BYTES = 8192' ==> 'uint256 public immutable MAX_MESSAGE_BYTES = 8192'
+InheritanceVaultV2 | [SBR] Line 74: 'uint256 public constant MAX_MESSAGE_BYTES = 8192' ==> 'uint128 public constant MAX_MESSAGE_BYTES = 8192'
+InheritanceVaultV2 | [SBR] Line 75: 'uint256 public constant MAX_NFT_BATCH = 100' ==> 'uint256 public immutable MAX_NFT_BATCH = 100'
+InheritanceVaultV2 | [SBR] Line 75: 'uint256 public constant MAX_NFT_BATCH = 100' ==> 'uint128 public constant MAX_NFT_BATCH = 100'
+InheritanceVaultV2 | [SBR] Line 77: 'bytes32 public constant PING_TYPEHASH = keccak256("Ping(address signer,uint256 nonce,uint256 deadline)")' ==> 'bytes32 public immutable PING_TYPEHASH = keccak256("Ping(address signer,uint256 nonce,uint256 deadline)")'
+InheritanceVaultV2 | [SBR] Line 254: 'for (uint256 i; i < n; ++i) { address h = heirs_[i]; // forge-lint: disable-next-line(require-revert-in-loop) if (h != address(0) && weightOf[h] == 0) revert InvalidNftAssignment(); _nftHeir[_nftKey(tokens[i], ids[i])] = h; emit NftHeirSet(tokens[i], ids[i], h); }' ==> 'for (uint128 i; i < n; ++i) { address h = heirs_[i]; // forge-lint: disable-next-line(require-revert-in-loop) if (h != address(0) && weightOf[h] == 0) revert InvalidNftAssignment(); _nftHeir[_nftKey(tokens[i], ids[i])] = h; emit NftHeirSet(tokens[i], ids[i], h); }'
+InheritanceVaultV2 | [SBR] Line 254: 'uint256 i' ==> 'uint128 i'
+InheritanceVaultV2 | [SBR] Line 321: 'for (uint256 i; i < n; ++i) { total += _claim(token, _heirs[i]); }' ==> 'for (uint128 i; i < n; ++i) { total += _claim(token, _heirs[i]); }'
+InheritanceVaultV2 | [SBR] Line 321: 'uint256 i' ==> 'uint128 i'
+InheritanceVaultV2 | [SBR] Line 383: 'for (uint256 i; i < n; ++i) { if (values[i] != 0) _track(msg.sender, ids[i], NftKind.ERC1155); }' ==> 'for (uint128 i; i < n; ++i) { if (values[i] != 0) _track(msg.sender, ids[i], NftKind.ERC1155); }'
+InheritanceVaultV2 | [SBR] Line 383: 'uint256 i' ==> 'uint128 i'
+InheritanceVaultV2 | [SBR] Line 414: 'uint256 deadline_ = uint256(lastPing) + interval' ==> 'uint128 deadline_ = uint128(lastPing) + interval'
+InheritanceVaultV2 | [SBR] Line 427: 'return uint256(lastPing) + interval' ==> 'return uint128(lastPing) + interval'
+InheritanceVaultV2 | [SBR] Line 432: 'return uint256(lastPing) + interval + grace' ==> 'return uint128(lastPing) + interval + grace'
+InheritanceVaultV2 | [SBR] Line 438: 'return uint256(lastOwnerPing) + PINGER_REACH * interval' ==> 'return uint128(lastOwnerPing) + PINGER_REACH * interval'
+InheritanceVaultV2 | [SBR] Line 444: 'for (uint256 i; i < list.length; ++i) { weights[i] = weightOf[list[i]]; }' ==> 'for (uint128 i; i < list.length; ++i) { weights[i] = weightOf[list[i]]; }'
+InheritanceVaultV2 | [SBR] Line 444: 'uint256 i' ==> 'uint128 i'
+InheritanceVaultV2 | [SBR] Line 486: 'for (uint256 i; i < n; ++i) { page[i] = _nfts[start + i]; }' ==> 'for (uint128 i; i < n; ++i) { page[i] = _nfts[start + i]; }'
+InheritanceVaultV2 | [SBR] Line 486: 'uint256 i' ==> 'uint128 i'
+InheritanceVaultV2 | [SBR] Line 536: 'uint256 weight = weightOf[heir]' ==> 'uint128 weight = weightOf[heir]'
+InheritanceVaultV2 | [SBR] Line 552: 'for (uint256 i; i < old; ++i) { delete weightOf[_heirs[i]]; }' ==> 'for (uint128 i; i < old; ++i) { delete weightOf[_heirs[i]]; }'
+InheritanceVaultV2 | [SBR] Line 552: 'uint256 i' ==> 'uint128 i'
+InheritanceVaultV2 | [SBR] Line 557: 'uint256 total = 0' ==> 'uint128 total = 0'
+InheritanceVaultV2 | [SBR] Line 558: 'for (uint256 i; i < n; ++i) { address h = heirs_[i]; uint32 w = weights_[i]; if (h == address(0) || _isReserved(h) || w == 0 || weightOf[h] != 0) { // forge-lint: disable-next-line(require-revert-in-loop) revert InvalidHeirs(); } weightOf[h] = w; _heirs.push(h); total += w; }' ==> 'for (uint128 i; i < n; ++i) { address h = heirs_[i]; uint32 w = weights_[i]; if (h == address(0) || _isReserved(h) || w == 0 || weightOf[h] != 0) { // forge-lint: disable-next-line(require-revert-in-loop) revert InvalidHeirs(); } weightOf[h] = w; _heirs.push(h); total += w; }'
+InheritanceVaultV2 | [SBR] Line 558: 'uint256 i' ==> 'uint128 i'
+VaultFactoryV2 | [SBR] Line 27: 'uint256 public constant VERSION = 2' ==> 'uint256 public immutable VERSION = 2'
+VaultFactoryV2 | [SBR] Line 27: 'uint256 public constant VERSION = 2' ==> 'uint128 public constant VERSION = 2'
+VaultFactoryV2 | [SBR] Line 28: 'uint16 public constant MAX_FEE_BPS = 100' ==> 'uint16 public immutable MAX_FEE_BPS = 100'
+VaultFactoryV2 | [SBR] Line 28: 'uint16 public constant MAX_FEE_BPS = 100' ==> 'uint8 public constant MAX_FEE_BPS = 100'
+VaultFactoryV2 | [SBR] Line 98: 'for (uint256 i; i < heirs.length; ++i) { address h = heirs[i]; if (!_heirIndexed[h][msg.sender]) { _heirIndexed[h][msg.sender] = true; _vaultsAsHeir[h].push(msg.sender); emit HeirRegistered(h, msg.sender); } }' ==> 'for (uint128 i; i < heirs.length; ++i) { address h = heirs[i]; if (!_heirIndexed[h][msg.sender]) { _heirIndexed[h][msg.sender] = true; _vaultsAsHeir[h].push(msg.sender); emit HeirRegistered(h, msg.sender); } }'
+VaultFactoryV2 | [SBR] Line 98: 'uint256 i' ==> 'uint128 i'
+VaultFactoryV2 | [SBR] Line 177: 'for (uint256 i; i < n; ++i) { page[i] = list[start + i]; }' ==> 'for (uint128 i; i < n; ++i) { page[i] = list[start + i]; }'
+VaultFactoryV2 | [SBR] Line 177: 'uint256 i' ==> 'uint128 i'
+
+# A local uint256 already starts at zero.
+InheritanceVaultV2 | [LIR] Line 557: 'uint256 total = 0' ==> 'uint256 total = 0'
+InheritanceVaultV2 | [MVIV] Line 557: 'uint256 total = 0' ==> 'uint256 total '
+
+# A zero share or weight already yields 0: `entitled` is 0, so `entitled <= done` returns 0.
+InheritanceVaultV2 | [MIA] Line 537: 'weight == 0' ==> 'false'
+InheritanceVaultV2 | [ROR] Line 537: 'weight == 0' ==> 'weight < 0'
+
+# Same result at the boundary: when `entitled == done` the amount owed is 0, when `start == len` the page is empty, and when `limit == n` the page has the same size.
+InheritanceVaultV2 | [ROR] Line 482: 'start >= len' ==> 'start > len'
+InheritanceVaultV2 | [ROR] Line 484: 'limit < n' ==> 'limit <= n'
+InheritanceVaultV2 | [ROR] Line 541: 'entitled <= done' ==> 'entitled < done'
+VaultFactoryV2 | [ROR] Line 173: 'start >= len' ==> 'start > len'
+VaultFactoryV2 | [ROR] Line 175: 'limit < n' ==> 'limit <= n'
+
+# The `signer == address(0)` check is defence in depth: no ECDSA signature recovers to address(0), and address(0) has no code to answer ERC-1271, so the signature check already fails.
+InheritanceVaultV2 | [MIA] Line 218: 'signer == address(0)' ==> 'false'
+
+# `_checkFungible` for ETH: address(0) has no code, so the ERC-165 probe returns false and nothing reverts. The early return only saves gas.
+InheritanceVaultV2 | [MIA] Line 616: 'token == ETH' ==> 'false'
+
+# `NftKind` has two values and ERC721 is 0: `kind <= ERC721` equals `kind == ERC721`.
+InheritanceVaultV2 | [ROR] Line 394: 'kind == NftKind.ERC721' ==> 'kind <= NftKind.ERC721'
+
+# `_nftKey` hashes a fixed-width address and uint256, so `abi.encodePacked` is as collision-free as `abi.encode`; the key is private and every lookup uses the same encoding.
+InheritanceVaultV2 | [SBR] Line 625: 'return keccak256(abi.encode(token, id))' ==> 'return keccak256(abi.encodePacked(token, id))'

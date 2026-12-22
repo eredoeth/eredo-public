@@ -1,14 +1,23 @@
 # Eredo · Ethereum and Base
 
-Review the [Solidity contracts](contracts/src), [Foundry tests](contracts/test), [website source](app/src) and [web tests](app/test). Read the [internal review](REVIEW.md) for the authority model, fees, test results and limitations. The V1 contracts were deployed on 17 December 2026. No independent audit report is published here.
+Review the [Solidity contracts](contracts/src), [Foundry tests](contracts/test), [website source](app/src) and [web tests](app/test). Read the [internal review](REVIEW.md) for the authority model, fees, test results and limitations. The V2 contracts were deployed on 22 December 2026 and the V1 contracts on 17 December 2026. No independent audit report is published here.
 
 **[Website CID and gateway-independent access](IPFS.md)**
 
 ## Mainnet code
 
-Both networks use [VaultFactory.sol](contracts/src/VaultFactory.sol) and [InheritanceVault.sol](contracts/src/InheritanceVault.sol). The factory Safe can manage factory assets and set the fee for new vaults up to 1%. Its role gives it no withdrawal, pause or upgrade authority over existing vaults.
+The website creates vaults with V2: [VaultFactoryV2.sol](contracts/src/VaultFactoryV2.sol) and [InheritanceVaultV2.sol](contracts/src/InheritanceVaultV2.sol). V2 adds exact share weights, NFTs, signed check-ins and an encrypted message for heirs. The factory Safe can manage factory assets and set the fee for new vaults up to 1%. Its role gives it no withdrawal, pause or upgrade authority over existing vaults.
 
-**Development code.** The V2 contracts, exact weights, inheritance calculator, NFT support and signed check-ins are separate work in progress. The production build uses V1. Optional Worker services are disabled in this build and the backend is outside this source snapshot. The mainnet verification and internal review cover V1.
+| Network | VaultFactoryV2 | InheritanceVaultV2 implementation |
+| --- | --- | --- |
+| Ethereum | [Etherscan](https://etherscan.io/address/0xe3082a42615842E758A2F99eeD4bdBF757947BF4#code) | [Etherscan](https://etherscan.io/address/0xaD120C490038A78A999E24548710a8bB0de69d71#code) |
+| Base | [BaseScan](https://basescan.org/address/0xe3082a42615842E758A2F99eeD4bdBF757947BF4#code) | [BaseScan](https://basescan.org/address/0xaD120C490038A78A999E24548710a8bB0de69d71#code) |
+
+The website also uses an optional service for Telegram reminders, fee-free check-ins on Base and one half of each message key. Its source is outside this repository. Vaults, deposits, direct check-ins and claims work without it.
+
+### V1
+
+Vaults created with [VaultFactory.sol](contracts/src/VaultFactory.sol) and [InheritanceVault.sol](contracts/src/InheritanceVault.sol) keep their rules and stay reachable from the website.
 
 | Network | VaultFactory | InheritanceVault implementation |
 | --- | --- | --- |
@@ -35,15 +44,15 @@ npm run typecheck
 npm run check:release
 ```
 
-For a mainnet build, copy `.env.example` to `.env.production.local` and uncomment the Base and Ethereum settings, both public RPC settings and `VITE_HIDE_TESTNETS=true`. Keep private credentials out of browser configuration. The following commands reproduce the public configuration from a fresh checkout with Node, Foundry and an initialized Kubo installation.
+To rebuild the V2 website, copy [v2.env.example](app/deployments/v2.env.example) to `app/.env.v2.local` and set these public values. The build first checks both deployments, the four explorer records and the service. It needs Foundry, and an Etherscan API key in the `ETHERSCAN_API_KEY` environment variable.
 
 ```bash
-sed -E 's/^# ((VITE_FACTORY|VITE_RPC|EREDO_|VITE_HIDE_TESTNETS).*)$/\1/' .env.example > .env.production.local
-npm run build
-ipfs add --only-hash -r -Q --cid-version=1 dist
+printf '%s\n' 'VITE_WORKER_URL=https://eredo-worker.eredo.workers.dev' 'VITE_TELEGRAM_BOT=eredo_bot' > .env.v2.local
+npm run build:v2
+ipfs add --only-hash -r -Q --cid-version=1 dist-v2
 ```
 
-Compare the result with the [published CID](IPFS.md). The optional `npm run verify:explorers` check uses an Etherscan API key in the process environment after compilation. The historical ENS receipt under `app/deployments/website.json` identifies a separate release.
+Compare the result with the [published CID](IPFS.md). `npm run check:v2 -- --require-deployed` checks the deployed V2 code alone, without an API key.
 
 ## Before depositing
 

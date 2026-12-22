@@ -9,3 +9,4 @@ app/dist/
 *.tsbuildinfo
 *.car
 *.zip
+dist-v2/

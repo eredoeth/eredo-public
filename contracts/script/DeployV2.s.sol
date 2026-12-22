@@ -18,7 +18,7 @@ interface IMultisigAdminV2 {
 ///  Safety rules (each one stops the script before anything is broadcast):
 ///  - only Ethereum, Base, their Sepolia testnets and a local Anvil node are accepted;
 ///  - EXPECTED_CHAIN_ID must match the RPC's chain, so a wrong --rpc-url never deploys by mistake;
-///  - on Ethereum and Base mainnet the admin must be a contract (a Safe), unless ALLOW_EOA_ADMIN=true;
+///  - on Ethereum and Base mainnet the admin must be a contract (a Safe);
 ///  - a contract already at the predicted address is accepted only if its admin, fee and implementation match.
 contract DeployV2 is Script {
     bytes32 public constant SALT = keccak256("eredo.VaultFactory.v2");
@@ -51,7 +51,7 @@ contract DeployV2 is Script {
             );
             require(CREATE2_DEPLOYER.code.length != 0, "deterministic deployer missing on this chain");
         }
-        if (mainnet && !vm.envOr("ALLOW_EOA_ADMIN", false)) {
+        if (mainnet) {
             _checkMultisig(admin);
         }
 

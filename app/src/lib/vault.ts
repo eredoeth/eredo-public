@@ -70,8 +70,10 @@ export function useVault(chainId: ChainId, address: Address) {
     query: { enabled: isVault.data === true, staleTime: Number.POSITIVE_INFINITY },
   });
   const verResult = ver.data?.[0];
-  const version =
+  const detected =
     verResult?.status === 'success' ? Number(verResult.result) : verResult && isMissingFunction(verResult.error) ? 1 : undefined;
+
+  const version = detected === 1 || detected === 2 ? detected : undefined;
 
   const extra = useReadContracts({
     allowFailure: false,
@@ -89,8 +91,8 @@ export function useVault(chainId: ChainId, address: Address) {
   return {
     isLoading: isVault.isLoading || data.isLoading || ver.isLoading || (version === 2 && extra.isLoading),
     isVault: isVault.data,
-    error: isVault.error ?? data.error ?? (version === undefined ? ver.error : null),
-    vault: d && version !== undefined ? {
+    error: isVault.error ?? data.error ?? (version === undefined ? ver.error ?? verResult?.error : extra.error),
+    vault: d && version !== undefined && isVault.data === true && (version === 1 || x) ? {
       version,
       owner: d[0],
       pinger: d[1] === zeroAddress ? undefined : d[1],

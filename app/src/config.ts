@@ -51,8 +51,9 @@ function envAddress(key: string): Address | undefined {
 export function factoryAddress(chainId: number): Address | undefined {
   const specific = envAddress(`VITE_FACTORY_${chainId}`);
   if (specific) return specific;
-  // Only the archived Sepolia deployment is a default. Never reuse a testnet address on mainnet.
-  if (chainId === sepolia.id) return '0x769B951FB9Bd40617F0c6aC06B016d75CE14a81D';
+  // Only the Sepolia test deployment is a default: VaultFactoryV2, deployed on 19 December 2026
+  // (tx 0x604d9128…ac0a, admin 0xF878…621c, fee 30 bps). Never reuse a testnet address on mainnet.
+  if (chainId === sepolia.id) return '0xA728eC390519f7bD8D6fFE465BBbd0e4e5c77EcD';
   if (chainId === foundry.id && import.meta.env.DEV && env.VITE_ENABLE_LOCAL === 'true') return LOCAL_FACTORY;
   return undefined;
 }
@@ -66,7 +67,8 @@ const LEGACY_FACTORIES: Partial<Record<number, readonly Address[]>> = {
   [base.id]: ['0xD9252EEefbd6c6aCAF27D9f992Aa3eA31B7f280c'],
   [mainnet.id]: ['0xD9252EEefbd6c6aCAF27D9f992Aa3eA31B7f280c'],
   // v1 on Sepolia (16 December 2026), then the 2026-12-07 release (commit 53d9e48, six-argument createVault).
-  [sepolia.id]: ['0x769B951FB9Bd40617F0c6aC06B016d75CE14a81D', '0xBf6c8E6101DAbaDB0E86f359DB0117729776F20F'],  // v1 on a local Anvil node (development only: the local chain is hidden in production builds).
+  [sepolia.id]: ['0x769B951FB9Bd40617F0c6aC06B016d75CE14a81D', '0xBf6c8E6101DAbaDB0E86f359DB0117729776F20F'],
+  // v1 on a local Anvil node (development only: the local chain is hidden in production builds).
   [foundry.id]: [LOCAL_FACTORY],
 };
 
@@ -120,13 +122,16 @@ export const WORKER_URL = (() => {
   if (!raw) return undefined;
   try {
     const url = new URL(raw);
-    return url.protocol === 'https:' || url.hostname === 'localhost' || url.hostname === '127.0.0.1' ? url.origin : undefined;
+    if (url.username || url.password || url.search || url.hash || url.pathname !== '/') return undefined;
+    const loopback = import.meta.env.DEV && url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
+    return url.protocol === 'https:' || loopback ? url.origin : undefined;
   } catch {
     return undefined;
   }
 })();
 /** Telegram bot username, without "@". */
-export const TELEGRAM_BOT = env.VITE_TELEGRAM_BOT?.trim().replace(/^@/, '') || undefined;
+const botName = env.VITE_TELEGRAM_BOT?.trim().replace(/^@/, '');
+export const TELEGRAM_BOT = botName && /^[a-z0-9_]{2,29}bot$/i.test(botName) ? botName : undefined;
 /** Chains on which the Worker pays the gas of signed check-ins. */
 export const RELAY_CHAINS: readonly number[] = (env.VITE_RELAY_CHAINS ?? '8453')
   .split(',')

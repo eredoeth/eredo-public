@@ -2,7 +2,7 @@ import { type ReactNode, useState } from 'react';
 import { CalendarPlus, ChevronDown, CircleAlert, Coins, FileText, Send, Settings2, TriangleAlert, Wrench } from 'lucide-react';
 import { type Address, erc20Abi, getAddress, isAddress, isAddressEqual, parseUnits, zeroAddress } from 'viem';
 import { useQueryClient } from '@tanstack/react-query';
-import { useConnection, useSendTransaction, useSignMessage, useSignTypedData, useWriteContract } from 'wagmi';
+import { useConnection, useSendTransaction, useSignMessage, useSignTypedData } from 'wagmi';
 import { readContract } from 'wagmi/actions';
 import { vaultAbi, vaultAbiV2 } from '../abi';
 import {
@@ -28,7 +28,7 @@ import { fmtAmount, fmtDate, fmtDuration, fmtPct } from '../lib/format';
 import { type FormError, type HeirRow, isFormError, type ParsedHeirs, resolveHeirs, verifyReviewedHeirs } from '../lib/heirs';
 import { downloadReminder } from '../lib/ics';
 import { fmtShare, shareInput } from '../lib/shares';
-import { TxFailure, useTx } from '../lib/tx';
+import { TxFailure, useTx, useWrite } from '../lib/tx';
 import { type Asset, useAssets, useChainNow, useCustomTokens, useVault, type VaultData } from '../lib/vault';
 import { linkTelegram, PING_TYPES, pingDomain, relayAvailable, relayPing, telegramAvailable, WorkerError } from '../lib/worker';
 import { href } from '../router';
@@ -59,7 +59,7 @@ function VaultView({ chainId, address }: { chainId: ChainId; address: Address })
   const { vault, isVault, isLoading } = useVault(chainId, address);
   const custom = useCustomTokens(chainId, address);
   const { assets } = useAssets(chainId, address, vault?.heirs ?? [], custom.list);
-  const write = useWriteContract();
+  const write = useWrite();
   const claimTx = useTx(chainId);
   // Owned here, not by SettingsPanel: a successful save changes the on-chain settings, which remounts
   // SettingsPanel (see settingsKey) and would otherwise wipe the "Done" message it just earned.
@@ -74,7 +74,7 @@ function VaultView({ chainId, address }: { chainId: ChainId; address: Address })
   if (isVault === false || !vault)
     return (
       <div className="wrap page">
-        <Panel>{t('not_a_vault', { chain: chainById(chainId)?.name ?? String(chainId) })}</Panel>
+        <Panel>{isVault === false ? t('not_a_vault', { chain: chainById(chainId)?.name ?? String(chainId) }) : t('err_read')}</Panel>
       </div>
     );
 
@@ -210,7 +210,7 @@ function AlivePanel(props: { chainId: ChainId; address: Address; vault: VaultDat
   const { chainId, address, vault, isOwner, now } = props;
   const { t, locale } = useI18n();
   const me = useConnection().address;
-  const write = useWriteContract();
+  const write = useWrite();
   const signTyped = useSignTypedData();
   const tx = useTx(chainId);
   const free = vault.version >= 2 && relayAvailable(chainId);
@@ -235,7 +235,7 @@ function AlivePanel(props: { chainId: ChainId; address: Address; vault: VaultDat
           throw e;
         }
       },
-      { address, abi: vaultAbiV2, eventName: 'Pinged' },
+      { address, abi: vaultAbiV2, eventName: 'Pinged', match: args => args.by === me },
     );
   // The contract refuses the ping key strictly after pingerValidUntil (only the owner's own wallet renews it),
   // and refuses every ping once the vault is claimable. The key's real cutoff is the earlier of the two.
@@ -396,7 +396,7 @@ function AssetSelect({ assets, value, onChange }: { assets: Asset[]; value: Addr
 
 function DepositForm({ chainId, address, assets }: { chainId: ChainId; address: Address; assets: Asset[] }) {
   const { t } = useI18n();
-  const write = useWriteContract();
+  const write = useWrite();
   const send = useSendTransaction();
   const tx = useTx(chainId);
   const [token, setToken] = useState<Address>(zeroAddress);
@@ -456,7 +456,7 @@ function DepositForm({ chainId, address, assets }: { chainId: ChainId; address: 
 function WithdrawForm({ chainId, address, assets }: { chainId: ChainId; address: Address; assets: Asset[] }) {
   const { t } = useI18n();
   const me = useConnection().address;
-  const write = useWriteContract();
+  const write = useWrite();
   const tx = useTx(chainId);
   const [token, setToken] = useState<Address>(zeroAddress);
   const [amount, setAmount] = useState('');
@@ -540,7 +540,7 @@ function Setting({ title, active, children }: { title: string; active?: boolean;
 
 function SettingsPanel({ chainId, address, vault, txs }: { chainId: ChainId; address: Address; vault: VaultData; txs: SettingsTx }) {
   const { t, locale } = useI18n();
-  const write = useWriteContract();
+  const write = useWrite();
   const queryClient = useQueryClient();
   const { heirs: heirsTx, timing: timingTx, pinger: pingerTx } = txs;
 

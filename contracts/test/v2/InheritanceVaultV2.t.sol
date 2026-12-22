@@ -629,4 +629,39 @@ contract InheritanceVaultV2Test is Test {
         vm.expectRevert(abi.encodeWithSelector(VaultFactoryV2.FeeAboveAccepted.selector, 100, 30));
         factory.createVault(bytes32(0), address(0), _list(alice, bob, carol), _w(1, 1, 1), INTERVAL, GRACE, 30);
     }
+
+    function test_DirectCheckInCancelsOutstandingSignature() public {
+        InheritanceVaultV2 v = _create(0);
+        uint256 until = vm.getBlockTimestamp() + 1 hours;
+        bytes memory sig = _signedPing(v, ownerKey, owner, until);
+        vm.prank(owner);
+        v.ping();
+        vm.expectRevert(InheritanceVaultV2.InvalidSignature.selector);
+        v.pingWithSig(owner, until, sig);
+    }
+
+    function test_PingerRotationInvalidatesPreviousAuthorization() public {
+        InheritanceVaultV2 v = _create(0);
+        uint256 until = vm.getBlockTimestamp() + 1 hours;
+        bytes memory sig = _signedPing(v, pingerPk, pingerKey, until);
+        vm.startPrank(owner);
+        v.setPinger(address(0));
+        v.setPinger(pingerKey);
+        vm.stopPrank();
+        vm.expectRevert(InheritanceVaultV2.InvalidSignature.selector);
+        v.pingWithSig(pingerKey, until, sig);
+    }
+
+    function test_SeparateTokenStandards() public {
+        InheritanceVaultV2 v = _create(0);
+        vm.expectRevert(InheritanceVaultV2.InvalidAssetType.selector);
+        v.trackNft(address(token), 1, InheritanceVaultV2.NftKind.ERC721);
+        vm.expectRevert(InheritanceVaultV2.InvalidAssetType.selector);
+        v.entitlement(address(nft), alice);
+        _expire(v);
+        vm.expectRevert(InheritanceVaultV2.InvalidAssetType.selector);
+        v.claimERC721(address(token), 1);
+        vm.expectRevert(InheritanceVaultV2.InvalidAssetType.selector);
+        v.claimERC1155(address(nft), 1);
+    }
 }

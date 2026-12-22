@@ -1,0 +1,91 @@
+# Reviewed equivalent mutants of InheritanceVault and VaultFactory (V1, deployed 2026-12-17).
+#
+# Every mutant below survived the tests and was reviewed as equivalent: it cannot change any
+# observable behaviour. test/mutation/survivors.sh fails CI on any survivor missing from this list.
+# Entries carry line numbers, so a change to the contract needs a new review of this list.
+
+# Status is an enum and Claimable is its last value: `== Claimable` equals `>= Claimable`, and `!= Claimable` equals `< Claimable`.
+InheritanceVault | [ROR] Line 109: 'status() == Status.Claimable' ==> 'status() >= Status.Claimable'
+InheritanceVault | [ROR] Line 159: 'status() == Status.Claimable' ==> 'status() >= Status.Claimable'
+InheritanceVault | [ROR] Line 197: 'status() != Status.Claimable' ==> 'status() < Status.Claimable'
+InheritanceVault | [ROR] Line 207: 'status() != Status.Claimable' ==> 'status() < Status.Claimable'
+InheritanceVault | [ROR] Line 258: 'status() != Status.Claimable' ==> 'status() < Status.Claimable'
+
+# Unsigned values: `== 0` equals `<= 0`, `!= 0` equals `> 0`.
+InheritanceVault | [ROR] Line 200: 'amount == 0' ==> 'amount <= 0'
+InheritanceVault | [ROR] Line 213: 'total == 0' ==> 'total <= 0'
+InheritanceVault | [ROR] Line 274: 'amount == 0' ==> 'amount <= 0'
+InheritanceVault | [ROR] Line 282: 'fee != 0 && !_trySend(token, factory, fee)' ==> 'fee > 0 && !_trySend(token, factory, fee)'
+InheritanceVault | [ROR] Line 293: 'share == 0' ==> 'share <= 0'
+InheritanceVault | [ROR] Line 307: 'n == 0 || n > MAX_HEIRS || n != shares_.length' ==> 'n <= 0 || n > MAX_HEIRS || n != shares_.length'
+InheritanceVault | [ROR] Line 319: 'h == address(0) || _isReserved(h) || s == 0 || shareOf[h] != 0' ==> 'h == address(0) || _isReserved(h) || s == 0 || shareOf[h] > 0'
+InheritanceVault | [ROR] Line 375: 'amount == 0' ==> 'amount <= 0'
+VaultFactory | [ROR] Line 90: 'msg.value != 0 && !LowLevelCall.callNoReturn(vault, msg.value, "")' ==> 'msg.value > 0 && !LowLevelCall.callNoReturn(vault, msg.value, "")'
+
+# Loop counters start at 0 and step by one: `i < n` equals `i != n`.
+InheritanceVault | [ROR] Line 209: 'i < n' ==> 'i != n'
+InheritanceVault | [ROR] Line 251: 'i < list.length' ==> 'i != list.length'
+InheritanceVault | [ROR] Line 310: 'i < old' ==> 'i != old'
+InheritanceVault | [ROR] Line 316: 'i < n' ==> 'i != n'
+VaultFactory | [ROR] Line 97: 'i < heirs.length' ==> 'i != heirs.length'
+VaultFactory | [ROR] Line 180: 'i < n' ==> 'i != n'
+
+# `++i` and `i++` as a loop increment statement are the same.
+InheritanceVault | [UOR] Line 209: '++i' ==> 'i++'
+InheritanceVault | [UOR] Line 251: '++i' ==> 'i++'
+InheritanceVault | [UOR] Line 310: '++i' ==> 'i++'
+VaultFactory | [UOR] Line 97: '++i' ==> 'i++'
+VaultFactory | [UOR] Line 180: '++i' ==> 'i++'
+
+# Width or storage class only: the value always fits the narrower type, and a constant turned immutable keeps its value and its ABI encoding.
+InheritanceVault | [SBR] Line 39: 'address public constant ETH = address(0)' ==> 'address public immutable ETH = address(0)'
+InheritanceVault | [SBR] Line 40: 'uint256 public constant BPS = 10_000' ==> 'uint256 public immutable BPS = 10_000'
+InheritanceVault | [SBR] Line 40: 'uint256 public constant BPS = 10_000' ==> 'uint128 public constant BPS = 10_000'
+InheritanceVault | [SBR] Line 41: 'uint256 public constant MAX_HEIRS = 20' ==> 'uint256 public immutable MAX_HEIRS = 20'
+InheritanceVault | [SBR] Line 41: 'uint256 public constant MAX_HEIRS = 20' ==> 'uint128 public constant MAX_HEIRS = 20'
+InheritanceVault | [SBR] Line 42: 'uint64 public constant MIN_INTERVAL = 30 days' ==> 'uint64 public immutable MIN_INTERVAL = 30 days'
+InheritanceVault | [SBR] Line 42: 'uint64 public constant MIN_INTERVAL = 30 days' ==> 'uint32 public constant MIN_INTERVAL = 30 days'
+InheritanceVault | [SBR] Line 43: 'uint64 public constant MAX_INTERVAL = 3650 days' ==> 'uint64 public immutable MAX_INTERVAL = 3650 days'
+InheritanceVault | [SBR] Line 43: 'uint64 public constant MAX_INTERVAL = 3650 days' ==> 'uint32 public constant MAX_INTERVAL = 3650 days'
+InheritanceVault | [SBR] Line 46: 'uint64 public constant MIN_GRACE = 7 days' ==> 'uint64 public immutable MIN_GRACE = 7 days'
+InheritanceVault | [SBR] Line 46: 'uint64 public constant MIN_GRACE = 7 days' ==> 'uint32 public constant MIN_GRACE = 7 days'
+InheritanceVault | [SBR] Line 47: 'uint64 public constant MAX_GRACE = 365 days' ==> 'uint64 public immutable MAX_GRACE = 365 days'
+InheritanceVault | [SBR] Line 47: 'uint64 public constant MAX_GRACE = 365 days' ==> 'uint32 public constant MAX_GRACE = 365 days'
+InheritanceVault | [SBR] Line 51: 'uint256 public constant PINGER_REACH = 2' ==> 'uint256 public immutable PINGER_REACH = 2'
+InheritanceVault | [SBR] Line 51: 'uint256 public constant PINGER_REACH = 2' ==> 'uint128 public constant PINGER_REACH = 2'
+InheritanceVault | [SBR] Line 209: 'for (uint256 i; i < n; ++i) { total += _claim(token, _heirs[i]); }' ==> 'for (uint128 i; i < n; ++i) { total += _claim(token, _heirs[i]); }'
+InheritanceVault | [SBR] Line 209: 'uint256 i' ==> 'uint128 i'
+InheritanceVault | [SBR] Line 221: 'uint256 deadline_ = uint256(lastPing) + interval' ==> 'uint128 deadline_ = uint128(lastPing) + interval'
+InheritanceVault | [SBR] Line 234: 'return uint256(lastPing) + interval' ==> 'return uint128(lastPing) + interval'
+InheritanceVault | [SBR] Line 239: 'return uint256(lastPing) + interval + grace' ==> 'return uint128(lastPing) + interval + grace'
+InheritanceVault | [SBR] Line 245: 'return uint256(lastOwnerPing) + PINGER_REACH * interval' ==> 'return uint128(lastOwnerPing) + PINGER_REACH * interval'
+InheritanceVault | [SBR] Line 251: 'for (uint256 i; i < list.length; ++i) { shares[i] = shareOf[list[i]]; }' ==> 'for (uint128 i; i < list.length; ++i) { shares[i] = shareOf[list[i]]; }'
+InheritanceVault | [SBR] Line 251: 'uint256 i' ==> 'uint128 i'
+InheritanceVault | [SBR] Line 292: 'uint256 share = shareOf[heir]' ==> 'uint128 share = shareOf[heir]'
+InheritanceVault | [SBR] Line 310: 'for (uint256 i; i < old; ++i) { delete shareOf[_heirs[i]]; }' ==> 'for (uint128 i; i < old; ++i) { delete shareOf[_heirs[i]]; }'
+InheritanceVault | [SBR] Line 310: 'uint256 i' ==> 'uint128 i'
+InheritanceVault | [SBR] Line 315: 'uint256 total = 0' ==> 'uint128 total = 0'
+InheritanceVault | [SBR] Line 316: 'for (uint256 i; i < n; ++i) { address h = heirs_[i]; uint16 s = shares_[i]; if (h == address(0) || _isReserved(h) || s == 0 || shareOf[h] != 0) { // forge-lint: disable-next-line(require-revert-in-loop) revert InvalidHeirs(); } shareOf[h] = s; _heirs.push(h); total += s; }' ==> 'for (uint128 i; i < n; ++i) { address h = heirs_[i]; uint16 s = shares_[i]; if (h == address(0) || _isReserved(h) || s == 0 || shareOf[h] != 0) { // forge-lint: disable-next-line(require-revert-in-loop) revert InvalidHeirs(); } shareOf[h] = s; _heirs.push(h); total += s; }'
+InheritanceVault | [SBR] Line 316: 'uint256 i' ==> 'uint128 i'
+VaultFactory | [SBR] Line 27: 'uint16 public constant MAX_FEE_BPS = 100' ==> 'uint16 public immutable MAX_FEE_BPS = 100'
+VaultFactory | [SBR] Line 27: 'uint16 public constant MAX_FEE_BPS = 100' ==> 'uint8 public constant MAX_FEE_BPS = 100'
+VaultFactory | [SBR] Line 97: 'for (uint256 i; i < heirs.length; ++i) { address h = heirs[i]; if (!_heirIndexed[h][msg.sender]) { _heirIndexed[h][msg.sender] = true; _vaultsAsHeir[h].push(msg.sender); emit HeirRegistered(h, msg.sender); } }' ==> 'for (uint128 i; i < heirs.length; ++i) { address h = heirs[i]; if (!_heirIndexed[h][msg.sender]) { _heirIndexed[h][msg.sender] = true; _vaultsAsHeir[h].push(msg.sender); emit HeirRegistered(h, msg.sender); } }'
+VaultFactory | [SBR] Line 97: 'uint256 i' ==> 'uint128 i'
+VaultFactory | [SBR] Line 180: 'for (uint256 i; i < n; ++i) { page[i] = list[start + i]; }' ==> 'for (uint128 i; i < n; ++i) { page[i] = list[start + i]; }'
+VaultFactory | [SBR] Line 180: 'uint256 i' ==> 'uint128 i'
+
+# A local uint256 already starts at zero.
+InheritanceVault | [LIR] Line 315: 'uint256 total = 0' ==> 'uint256 total = 0'
+InheritanceVault | [MVIV] Line 315: 'uint256 total = 0' ==> 'uint256 total '
+
+# A zero share or weight already yields 0: `entitled` is 0, so `entitled <= done` returns 0.
+InheritanceVault | [MIA] Line 293: 'share == 0' ==> 'false'
+InheritanceVault | [ROR] Line 293: 'share == 0' ==> 'share < 0'
+
+# Same result at the boundary: when `entitled == done` the amount owed is 0, when `start == len` the page is empty, and when `limit == n` the page has the same size.
+InheritanceVault | [ROR] Line 297: 'entitled <= done' ==> 'entitled < done'
+VaultFactory | [ROR] Line 176: 'start >= len' ==> 'start > len'
+VaultFactory | [ROR] Line 178: 'limit < n' ==> 'limit <= n'
+
+# V1 only: an empty heir list still fails the `total != BPS` check in the same transaction.
+InheritanceVault | [ROR] Line 307: 'n == 0 || n > MAX_HEIRS || n != shares_.length' ==> 'n < 0 || n > MAX_HEIRS || n != shares_.length'

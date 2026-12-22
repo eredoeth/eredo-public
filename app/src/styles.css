@@ -1804,6 +1804,22 @@ details.setting > div {
   background: var(--field);
   border-radius: 6px;
 }
+/* A printed link and its QR code side by side; the code drops below on a narrow screen. */
+.letter .qr-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.letter .qr-link .url {
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.letter .qr {
+  flex: none;
+  margin-top: 6px;
+}
 .letter-foot {
   display: flex;
   align-items: end;
@@ -1854,12 +1870,32 @@ textarea.input {
   resize: vertical;
   line-height: 1.5;
 }
+/* Each item wraps onto two lines in a narrow column instead of scrolling sideways. */
+.nft-table tr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
 .nft-table td {
-  vertical-align: middle;
+  padding: 0;
+  border-bottom: 0;
+  min-width: 0;
+}
+.nft-table td:first-child {
+  flex: 1 1 150px;
+}
+.nft-table td:nth-child(2) {
+  flex: 1 1 190px;
+}
+.nft-table td.amount {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
 }
 .nft-table .select {
-  width: auto;
-  max-width: 100%;
+  width: 100%;
   margin-top: 4px;
 }
 

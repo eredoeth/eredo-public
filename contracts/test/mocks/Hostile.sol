@@ -153,3 +153,4 @@ contract RogueFactory {
         v.initialize(owner_, address(0), h, s, interval_, grace_, feeBps_);
     }
 }
+

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { FileText, LockKeyhole, Mail } from 'lucide-react';
 import { type Address, hexToBytes, keccak256 } from 'viem';
-import { useReadContract, useSignMessage, useWriteContract } from 'wagmi';
+import { useReadContract, useSignMessage } from 'wagmi';
 import { vaultAbiV2 } from '../abi';
 import { type ChainId, DAY } from '../config';
 import { useI18n } from '../i18n';
 import { fmtDay } from '../lib/format';
 import { backupDate, blobToHex, MAX_TEXT_BYTES, openMessage, readSealed, sealMessage } from '../lib/message';
-import { TxFailure, useTx } from '../lib/tx';
+import { TxFailure, useTx, useWrite } from '../lib/tx';
 import type { VaultData } from '../lib/vault';
 import { fetchKeyGate, uploadKeyGate, workerAvailable, WorkerError } from '../lib/worker';
 import { href } from '../router';
@@ -16,8 +16,10 @@ import { ErrorText, Panel, TxStatus } from './ui';
 type Vault = VaultData;
 const YEAR = 365 * DAY;
 const BACKUPS = [2, 5, 10] as const;
-/** Where the letter page finds the code of the message just saved (this tab only, gone when it closes). */
-export const letterCodeKey = (chainId: number, address: string) => `eredo:letter-code:${chainId}:${address.toLowerCase()}`;
+// Keep the printable code in this tab's memory only. Tie it to the ciphertext and signer.
+let recent: { hash: string; code: string; owner: string } | undefined;
+export const recentLetterCode = (hash?: string, account?: string) =>
+  recent && recent.hash === hash && recent.owner === account ? recent.code : '';
 
 /** Heir message of a v2 vault: the owner writes or deletes it while alive; anyone with the letter code opens it once claimable. */
 export function MessagePanel(props: { chainId: ChainId; address: Address; vault: Vault; isOwner: boolean; alive: boolean; now: number }) {
@@ -69,16 +71,18 @@ export function MessagePanel(props: { chainId: ChainId; address: Address; vault:
 
 function Compose({ chainId, address, vault }: { chainId: ChainId; address: Address; vault: Vault }) {
   const { t, locale } = useI18n();
-  const write = useWriteContract();
+  const write = useWrite();
   const sign = useSignMessage();
   const tx = useTx(chainId);
   const clearTx = useTx(chainId);
   const [text, setText] = useState('');
-  const [years, setYears] = useState<number>(BACKUPS[0]);
+  const [years, setYears] = useState<number>(0);
   const [error, setError] = useState('');
   const [code, setCode] = useState<string>();
   const bytes = new TextEncoder().encode(text).length;
-  const backupAt = years ? vault.claimableFrom + years * YEAR : undefined;
+  // setMessage also refreshes the timer. Base the backup on the renewed deadline.
+  const backupBase = Math.floor(Date.now() / 1000) + vault.interval + vault.grace;
+  const backupAt = years ? backupBase + years * YEAR : undefined;
 
   if (!workerAvailable) return <p className="hint">{t('msg_worker_needed')}</p>;
 
@@ -105,9 +109,11 @@ function Compose({ chainId, address, vault }: { chainId: ChainId; address: Addre
               setError('');
               if (!text.trim() || bytes > MAX_TEXT_BYTES) return setError(t('err_msg_size'));
               let letterCode = '';
+              let expectedHash = '';
               const r = await tx.run(async () => {
                 const sealed = await sealMessage({ text, chainId, vault: address, backupAt });
                 letterCode = sealed.letterCode;
+                expectedHash = sealed.hash;
                 // The Worker's half first: if the transaction then fails, it only holds a key to nothing.
                 try {
                   await uploadKeyGate({
@@ -122,13 +128,10 @@ function Compose({ chainId, address, vault }: { chainId: ChainId; address: Addre
                   throw err;
                 }
                 return write.mutateAsync({ address, abi: vaultAbiV2, functionName: 'setMessage', args: [blobToHex(sealed.blob)], chainId });
-              }, { address, abi: vaultAbiV2, eventName: 'MessageSet' });
+              }, { address, abi: vaultAbiV2, eventName: 'MessageSet', match: args => args.hash === expectedHash });
               if (r) {
-                try {
-                  sessionStorage.setItem(letterCodeKey(chainId, address), letterCode);
-                } catch {
-                  /* storage blocked: the code is still on screen */
-                }
+                recent = { hash: expectedHash, code: letterCode, owner: vault.owner };
+                setTimeout(() => { if (recent?.hash === expectedHash) recent = undefined; }, 15 * 60_000);
                 setText('');
                 setCode(letterCode);
               }
@@ -141,6 +144,8 @@ function Compose({ chainId, address, vault }: { chainId: ChainId; address: Addre
               rows={6}
               placeholder={t('msg_placeholder')}
               value={text}
+              spellCheck={false}
+              autoComplete="off"
               onChange={(e) => setText(e.target.value)}
             />
             <small className={bytes > MAX_TEXT_BYTES ? 'warn-text' : 'muted'} dir="ltr">
@@ -151,7 +156,7 @@ function Compose({ chainId, address, vault }: { chainId: ChainId; address: Addre
               <select className="select" value={years} onChange={(e) => setYears(Number(e.target.value))}>
                 {BACKUPS.map((y) => (
                   <option key={y} value={y}>
-                    {fmtDay(vault.claimableFrom + y * YEAR, locale)}
+                    {fmtDay(backupBase + y * YEAR, locale)}
                   </option>
                 ))}
                 <option value={0}>{t('msg_backup_none')}</option>
@@ -161,7 +166,7 @@ function Compose({ chainId, address, vault }: { chainId: ChainId; address: Addre
             <p className="hint">{t('msg_sign_note')}</p>
             <ErrorText>{error}</ErrorText>
             <TxStatus state={tx.state} chainId={chainId} />
-            <button type="submit" className="btn btn-primary" style={{ alignSelf: 'flex-start' }} disabled={tx.busy}>
+            <button type="submit" className="btn btn-primary" style={{ alignSelf: 'flex-start' }} disabled={tx.busy || clearTx.busy}>
               {t('msg_save')}
             </button>
           </form>
@@ -175,7 +180,7 @@ function Compose({ chainId, address, vault }: { chainId: ChainId; address: Addre
             type="button"
             className="btn btn-link"
             style={{ alignSelf: 'flex-start' }}
-            disabled={clearTx.busy}
+            disabled={tx.busy || clearTx.busy}
             onClick={() =>
               clearTx.run(() => write.mutateAsync({ address, abi: vaultAbiV2, functionName: 'clearMessage', chainId }), {
                 address,
@@ -221,7 +226,7 @@ function OpenMessage(props: { chainId: ChainId; address: Address; blob?: Uint8Ar
           readSealed(blob);
           let keyGate: Uint8Array | undefined;
           try {
-            keyGate = await fetchKeyGate(chainId, address);
+            keyGate = await fetchKeyGate(chainId, address, keccak256(blob));
           } catch (err) {
             // Without the Worker, the drand copy opens after the backup date.
             if (!backup || now < backup) {

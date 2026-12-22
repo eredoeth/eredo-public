@@ -1,20 +1,21 @@
 import { useState } from 'react';
 import { Printer } from 'lucide-react';
 import { type Address, erc1155Abi, erc721Abi, isAddressEqual, zeroAddress } from 'viem';
-import { useReadContracts } from 'wagmi';
+import { useConnection, useReadContracts } from 'wagmi';
 import { vaultAbiV2 } from '../abi';
 import { chainById, DAY, isVaultChainId, type ChainId } from '../config';
 import { DeedSeal } from '../components/Deed';
-import { letterCodeKey } from '../components/MessagePanel';
+import { recentLetterCode } from '../components/MessagePanel';
 import { GuillocheBand } from '../components/Guilloche';
 import { Logo } from '../components/Logo';
 import { Panel } from '../components/ui';
 import { useI18n } from '../i18n';
-import { fmtAmount, fmtDay, fmtDuration, shortAddr } from '../lib/format';
+import { fmtAmount, fmtDay, fmtDuration } from '../lib/format';
 import { parseLetterCode } from '../lib/message';
 import { fmtShare } from '../lib/shares';
 import { useAssets, useCustomTokens, useVault } from '../lib/vault';
 import { heirTelegramLink } from '../lib/worker';
+import { QrCode } from '../components/QrCode';
 import { vaultUrl } from './Vault';
 
 export function LetterPage({ chainId, address, heir }: { chainId: number; address: Address; heir?: Address }) {
@@ -34,14 +35,10 @@ function Letter({ chainId, address, heir }: { chainId: ChainId; address: Address
   const custom = useCustomTokens(chainId, address);
   const { assets } = useAssets(chainId, address, vault?.heirs ?? [], custom.list);
   const [selected, setSelected] = useState<number>();
-  // The code of a message saved in this tab is offered; otherwise the owner types the code they noted.
-  const [code, setCode] = useState(() => {
-    try {
-      return sessionStorage.getItem(letterCodeKey(chainId, address)) ?? '';
-    } catch {
-      return '';
-    }
-  });
+  const account = useConnection().address;
+  const [manual, setManual] = useState<{ hash: string; account?: string; code: string }>();
+  const hash = vault?.messageHash;
+  const code = manual && manual.hash === hash && manual.account === account ? manual.code : recentLetterCode(hash, account);
   const nfts = useLetterNfts(chainId, address, vault?.version === 2 ? vault.nftCount : 0);
 
   if (isLoading)
@@ -53,7 +50,7 @@ function Letter({ chainId, address, heir }: { chainId: ChainId; address: Address
   if (isVault === false || !vault)
     return (
       <div className="wrap page">
-        <Panel>{t('not_a_vault', { chain: chainById(chainId)?.name ?? '' })}</Panel>
+        <Panel>{isVault === false ? t('not_a_vault', { chain: chainById(chainId)?.name ?? '' }) : t('err_read')}</Panel>
       </div>
     );
 
@@ -89,7 +86,7 @@ function Letter({ chainId, address, heir }: { chainId: ChainId; address: Address
               autoComplete="off"
               spellCheck={false}
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => setManual({ hash: hash ?? '', account, code: e.target.value })}
               placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
             />
             <span className="hint">{codeOk ? t('letter_code_ok') : t('letter_code_hint')}</span>
@@ -125,9 +122,12 @@ function Letter({ chainId, address, heir }: { chainId: ChainId; address: Address
               </li>
               <li>
                 {t('letter_step3')}
-                <code dir="ltr" className="url">
-                  {url}
-                </code>
+                <div className="qr-link">
+                  <code dir="ltr" className="url">
+                    {url}
+                  </code>
+                  <QrCode value={url} />
+                </div>
               </li>
               <li>{t('letter_step4')}</li>
             </ol>
@@ -171,8 +171,9 @@ function Letter({ chainId, address, heir }: { chainId: ChainId; address: Address
               <ul>
                 {mine.map((n) => (
                   <li key={`${n.token}:${n.id}`}>
-                    <code dir="ltr">
-                      {shortAddr(n.token)} #{n.id.toString()}
+                    <code dir="ltr" style={{ overflowWrap: 'anywhere' }}>
+                      {n.token} #{n.id.toString()}
+                      {n.amount !== undefined && ` ×${n.amount.toString()}`}
                     </code>
                   </li>
                 ))}
@@ -197,9 +198,12 @@ function Letter({ chainId, address, heir }: { chainId: ChainId; address: Address
           {telegram && (
             <section>
               <h2>{t('letter_tg')}</h2>
-              <code dir="ltr" className="url">
-                {telegram}
-              </code>
+              <div className="qr-link">
+                <code dir="ltr" className="url">
+                  {telegram}
+                </code>
+                <QrCode value={telegram} />
+              </div>
             </section>
           )}
 
@@ -239,6 +243,7 @@ function useLetterNfts(chainId: ChainId, address: Address, count: number) {
     const stillHeld =
       held?.status === 'success' &&
       (typeof held.result === 'bigint' ? held.result > 0n : isAddressEqual(held.result as Address, address));
-    return h?.status === 'success' && stillHeld ? [{ token: n.token, id: n.id, heir: h.result as Address }] : [];
+    const amount = typeof held?.result === 'bigint' ? held.result : undefined;
+    return h?.status === 'success' && stillHeld ? [{ token: n.token, id: n.id, heir: h.result as Address, amount }] : [];
   });
 }

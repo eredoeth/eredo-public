@@ -1,8 +1,39 @@
-# Eredo internal security review · 18 December 2026
+# Eredo internal security review
+
+**This is an internal review by the maintainers. No independent audit report has been published.** Part 1 covers V2, deployed on 22 December 2026. Part 2 is the V1 review of 18 December 2026, kept as published.
+
+# Part 1 · V2 · 22 December 2026
+
+**Scope.** [InheritanceVaultV2](contracts/src/InheritanceVaultV2.sol), [VaultFactoryV2](contracts/src/VaultFactoryV2.sol), the [deployment script](contracts/script/DeployV2.s.sol) and the website paths that use them. V2 is a separate factory and implementation. No V1 vault changes its rules or moves its assets.
+
+## What V2 adds, and what remains at risk
+
+| Area | Behavior and limits |
+| --- | --- |
+| Custody and fees | The factory Safe controls the factory's own balances, its ownership and the fee of future vaults, up to 1%. Each vault fixes its rate at creation. The factory has no pause, upgrade or withdrawal power over vaults. Token issuers may restrict transfers. |
+| Shares | Heirs hold integer weights, so a third is exact. Rounding leaves less than one smallest unit per heir. The inheritance calculator covers the implemented cases. It does not establish legal or religious entitlement. |
+| NFTs | Vaults accept ERC-721 and ERC-1155. An unassigned NFT, or one assigned to a removed heir, goes to the first heir. No protocol fee applies. An interface declaration cannot guarantee honest token behavior. |
+| Signed check-ins | EIP-712 binds the network, vault, signer, nonce and deadline. A check-in postpones the inheritance. Only sign a request you understand. The service that pays the gas on Base may refuse or be unavailable. A direct check-in always remains possible. |
+| Messages | The vault stores the ciphertext and its hash. Opening it takes the printed code and the half key held by the service, which is released only when two providers agree that the vault is open to heirs. Losing that half without the optional time-locked backup can make a message unreadable. Once the backup date passes, the code opens the message even if the owner is alive. Never include wallet secrets. |
+
+## Evidence
+
+| Check | Result |
+| --- | --- |
+| Foundry, Solidity 0.8.39 | 250 tests passed in 17 suites, 106 for V1 and 144 for V2. No failures, no skips. |
+| Mutation testing | slither-mutate 0.11.6 on both V2 contracts. The 103 remaining mutants are listed with reasons in [equivalent-v2.txt](contracts/test/mutation/equivalent-v2.txt). |
+| Website | 196 tests, type checks and the production build passed. Two builds produced the same [CID](IPFS.md). |
+| Rehearsal on Sepolia | Creation, deposits, a settings change, a relayed check-in, an encrypted message, a withdrawal and Telegram subscriptions were confirmed. NFT transfers and claims by heirs were exercised on a local network only. |
+| Deployment | Both transactions, the addresses and the runtime hashes match the [release plan](app/deployments/v2-plan.json). Two providers per network confirmed the finalized code. Records: [Base](app/deployments/base-v2.json), [Ethereum](app/deployments/ethereum-v2.json). |
+| Explorers | The [four source records](contracts/verification/README.md) match the release sources, compiler settings, constructor arguments and ABIs. |
+
+No vault with real funds had been created on mainnet when this was written. Tests cannot guarantee that all bugs have been found.
+
+# Part 2 · V1 · 18 December 2026
 
 **Scope.** This limited internal review covers ownership, fees, custody, deadline behavior, deployed code and the web disclosures for the V1 contracts deployed on Base and Ethereum on 17 December 2026. It includes source inspection, read-only chain checks and local tests. The maintainer reports a separate specialist review. No independent audit report was supplied. No paid bug bounty is offered by this document.
 
-The repository also includes V2 development code. Neither production factory uses V2. This review does not assess V2, the inheritance calculator's legal or religious interpretations, the optional message service or the relayer.
+This part does not assess V2, the inheritance calculator's legal or religious interpretations, the optional message service or the relayer.
 
 ## Findings and changes
 

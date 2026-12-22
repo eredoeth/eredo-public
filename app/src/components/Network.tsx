@@ -1,4 +1,5 @@
 import { ArrowUpRight, BadgeCheck, Boxes, Layers3, Vault } from 'lucide-react';
+import v2 from '../../deployments/v2-plan.json';
 import { records } from '../../../contracts/verification/explorers.json';
 import { explorerAddress, factoryAddress, isSupportedChainId, visibleChains } from '../config';
 import { useI18n } from '../i18n';
@@ -26,12 +27,19 @@ export function NetworkIcon({ id }: { id: number }) {
 const networks = visibleChains.filter((c) => c.id === 1 || c.id === 8453 || isSupportedChainId(c.id));
 const verified = networks.flatMap((chain) => {
   if (chain.id !== 8453 && chain.id !== 1) return [];
+  if (import.meta.env.EREDO_VERIFIED_V2 === true && factoryAddress(chain.id) === v2.factory) {
+    // The production V2 builder checks all four sources and both chain-specific runtimes.
+    const contracts = [{ name: 'VaultFactoryV2', address: v2.factory }, { name: 'InheritanceVaultV2', address: v2.implementation }]
+      .map(item => ({ ...item, explorerPage: explorerAddress(chain.id, item.address) + '#code' }));
+    return [{ chain, explorer: chain.id === 8453 ? 'BaseScan' : 'Etherscan', contracts }];
+  }
   const entries = records.filter((r) => r.chainId === chain.id && r.explorerMatch === 'Exact Match'
     && r.sourceFilesMatch && r.abiMatches && r.explorerPage === explorerAddress(chain.id, r.address) + '#code');
   const factory = entries.find((r) => r.name === 'VaultFactory' && r.address === factoryAddress(chain.id));
   const vault = entries.find((r) => r.name === 'InheritanceVault');
   if (!factory || !vault || factory.deploymentTransaction !== vault.deploymentTransaction) return [];
-  return [{ chain, explorer: chain.id === 8453 ? 'BaseScan' : 'Etherscan', contracts: [factory, vault] }];
+  const contracts = [factory, vault].map(({name, address, explorerPage}) => ({name, address, explorerPage}));
+  return [{ chain, explorer: chain.id === 8453 ? 'BaseScan' : 'Etherscan', contracts }];
 });
 const others = networks.filter((c) => !verified.some(({ chain }) => chain.id === c.id));
 export const hasVerifiedContracts = verified.length > 0;
@@ -53,7 +61,7 @@ export function Networks() {
                     <span><BadgeCheck size={18} aria-hidden="true" />{explorer}</span>
                   </h3>
                   {contracts.map(({ name, address, explorerPage }) => {
-                    const factory = name === 'VaultFactory';
+                    const factory = name.startsWith('VaultFactory');
                     const Icon = factory ? Layers3 : Vault;
                     return (
                       <a key={name} className="contract-link" href={explorerPage} target="_blank" rel="noopener noreferrer"

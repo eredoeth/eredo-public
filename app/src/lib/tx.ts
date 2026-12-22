@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type Abi, type Address, type Hash, isAddressEqual, parseEventLogs } from 'viem';
-import { useConfig, useConnection, useSwitchChain } from 'wagmi';
-import { waitForTransactionReceipt } from 'wagmi/actions';
+import { useConfig, useConnection, useSwitchChain, useWriteContract } from 'wagmi';
+import { getPublicClient, waitForTransactionReceipt } from 'wagmi/actions';
 import type { ChainId } from '../config';
 import type { Key } from '../i18n';
 import { errMsg } from './format';
@@ -30,6 +30,37 @@ export class TxFailure extends Error {
   constructor(readonly key: Key) {
     super(key);
   }
+}
+
+/**
+ * `useWriteContract` with a gas margin. A node estimates gas in the latest block's time, so an owner
+ * action sent right after another one (same block time) is estimated without the cost of updating
+ * `lastPing`, and the CREATE in `setMessage` amplifies the gap. Wallets that send the raw estimate
+ * would then run out of gas. If the estimate itself fails, the wallet estimates and shows the error.
+ * Base Account is left alone: its bundler sets the limits, and an extra round trip before its
+ * signing popup could get the popup blocked.
+ */
+export function useWrite() {
+  const config = useConfig();
+  const connection = useConnection();
+  const write = useWriteContract();
+  const mutateAsync: typeof write.mutateAsync = async (params, options) => {
+    let gas = params.gas;
+    if (gas === undefined && connection.connector?.type !== 'baseAccount') {
+      try {
+        const client = getPublicClient(config, { chainId: (params.chainId ?? connection.chainId) as ChainId });
+        const estimate = await client!.estimateContractGas({
+          ...params,
+          account: params.account ?? connection.address,
+        } as Parameters<NonNullable<typeof client>['estimateContractGas']>[0]);
+        gas = estimate + estimate / 5n + 10_000n;
+      } catch {
+        gas = undefined;
+      }
+    }
+    return write.mutateAsync({ ...params, gas } as typeof params, options);
+  };
+  return { ...write, mutateAsync };
 }
 
 /**

@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Clock, Network, Settings2, Users } from 'lucide-react';
 import { type Address, getAddress, isAddress, isAddressEqual, parseEther, toHex, zeroAddress } from 'viem';
-import { useConnection, useReadContract, useWriteContract } from 'wagmi';
+import { useConnection, useReadContract } from 'wagmi';
 import { readContract } from 'wagmi/actions';
 import { factoryAbi, factoryAbiV2 } from '../abi';
 import {
@@ -32,7 +32,7 @@ import {
 } from '../lib/heirs';
 import { fmtShare } from '../lib/shares';
 import { isMissingFunction } from '../lib/vault';
-import { useTx } from '../lib/tx';
+import { useTx, useWrite } from '../lib/tx';
 import { href, navigate } from '../router';
 
 const PRESETS = [3, 6, 12, 24]; // months
@@ -41,7 +41,7 @@ const monthsToDays = (m: number) => Math.round((m * 365) / 12);
 export function Create() {
   const { t, locale } = useI18n();
   const connection = useConnection();
-  const write = useWriteContract();
+  const write = useWrite();
 
   const [chainId, setChainId] = useState<ChainId | undefined>(supportedChains[0]?.id);
   const [rows, setRows] = useState<HeirRow[]>([emptyRow()]);

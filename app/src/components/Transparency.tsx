@@ -10,6 +10,10 @@ const resources = [
   ['IPFS · CID', 'blob/main/IPFS.md', Globe],
 ] as const;
 
+// The V2 build is only made after both V2 deployments are verified (scripts/build-v2.mjs).
+const release = import.meta.env.EREDO_VERIFIED_V2 === true
+  ? { name: 'V2', launched: Date.UTC(2026, 11, 22) } : { name: 'V1', launched: Date.UTC(2026, 11, 17) };
+
 export function Transparency() {
   const { t, locale } = useI18n();
   const [cid, setCid] = useState(() => siteCid(new URL(location.href)));
@@ -28,10 +32,10 @@ export function Transparency() {
     const timer = setTimeout(() => setCopied(false), 2500);
     return () => clearTimeout(timer);
   }, [copied]);
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(Date.UTC(2026, 11, 17));
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(release.launched);
   return (
     <div className="public-record">
-      <p>{t('review_status', { date })}</p>
+      <p><bdi>{release.name}</bdi>{' · '}{t('review_status', { date })}</p>
       <div className="public-links">
         {resources.map(([key, path, Icon]) => (
           <a key={key} href={publicRepo + '/' + path} target="_blank" rel="noopener noreferrer">

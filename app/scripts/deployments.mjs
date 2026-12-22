@@ -8,8 +8,12 @@ import {
 } from 'viem';
 import { base, mainnet, sepolia } from 'viem/chains';
 
+export function v2Plan() {
+  return JSON.parse(readFileSync(new URL('../deployments/v2-plan.json', import.meta.url), 'utf8'));
+}
+
 const deployer = '0x4e59b44847b379578588920cA78FbF26c0B4956C';
-const salt = keccak256(stringToHex('eredo.VaultFactory.v1'));
+const salt = version => keccak256(stringToHex('eredo.VaultFactory.v' + version));
 const abi = parseAbi([
   'function owner() view returns (address)',
   'function pendingOwner() view returns (address)',
@@ -22,15 +26,17 @@ function requireValue(ok, reason) {
   if (!ok) throw new Error(reason);
 }
 
-export function compile(contracts) {
+export function compile(contracts, version = 1) {
   execFileSync('forge', ['build', '--skip', 'test', '--skip', 'script'], { cwd: contracts, stdio: 'inherit' });
   const artifact = (name) => JSON.parse(readFileSync(join(contracts, 'out', name + '.sol', name + '.json'), 'utf8'));
-  return { factory: artifact('VaultFactory'), vault: artifact('InheritanceVault') };
+  requireValue([1, 2].includes(version), 'Unknown release');
+  const suffix = version === 2 ? 'V2' : '';
+  return { version, factory: artifact('VaultFactory'+suffix), vault: artifact('InheritanceVault'+suffix) };
 }
 
-export function predict(artifact, admin, fee) {
+export function predict(artifact, admin, fee, version = 1) {
   const args = encodeAbiParameters([{ type: 'address' }, { type: 'uint16' }], [admin, fee]);
-  return getContractAddress({ from: deployer, opcode: 'CREATE2', salt, bytecode: concat([artifact.bytecode.object, args]) });
+  return getContractAddress({ from: deployer, opcode: 'CREATE2', salt: salt(version), bytecode: concat([artifact.bytecode.object, args]) });
 }
 
 // Both contracts have one immutable address, the implementation itself. Compare every byte.
@@ -68,7 +74,9 @@ export async function inspect(chain, artifacts, { rpc, admin, fee, factory, send
   check(isAddress(admin ?? '') && admin !== zeroAddress, 'set the intended public admin address');
   check(Number.isInteger(fee) && fee >= 0 && fee <= 100, 'invalid expected fee');
   admin = getAddress(admin);
-  const predicted = predict(artifacts.factory, admin, fee);
+  const predicted = predict(artifacts.factory, admin, fee, artifacts.version);
+  const release = artifacts.version === 2 ? v2Plan() : undefined;
+  if (release) check(predicted === release.factory && admin === release.safe && fee === release.feeBps, 'wrong V2 plan');
   const [adminCode, code, deployerCode] = await Promise.all([codeAt(admin), codeAt(predicted), codeAt(deployer)]);
   const adminType = !adminCode ? 'no code' : adminCode.startsWith('0xef0100') ? 'delegated EOA' : 'contract';
   console.log(`${chain.name} (${chain.id}) block ${blockNumber}, predicted ${predicted}, factory ${code ? 'present' : 'absent'}, admin ${adminType}`);
@@ -90,7 +98,11 @@ export async function inspect(chain, artifacts, { rpc, admin, fee, factory, send
     codeAt(implementation), read(factory, 'implementation'), read(factory, 'owner'), read(factory, 'pendingOwner'), read(factory, 'feeBps'),
   ]);
   check(actualImpl === implementation && code === runtime(artifacts.factory, implementation), 'factory bytecode mismatch');
-  check(vaultCode === runtime(artifacts.vault, implementation), 'implementation bytecode mismatch');
+  if (release) {
+    const hashes = release.chains[chain.id];
+    check(vaultCode && implementation === release.implementation && keccak256(code) === hashes.factoryHash &&
+      keccak256(vaultCode) === hashes.vaultHash, 'V2 runtime mismatch for chain');
+  } else check(vaultCode === runtime(artifacts.vault, implementation), 'implementation bytecode mismatch');
   check(actualOwner === admin && pending === zeroAddress && actualFee === fee, 'unexpected owner, ownership transfer or fee');
   console.log(`${chain.name} verified factory and implementation ${implementation}, fee ${fee} bps`);
 }
@@ -99,7 +111,9 @@ export async function inspect(chain, artifacts, { rpc, admin, fee, factory, send
 export async function verifyMainnets(env, contracts) {
   const configured = [base, mainnet].filter((chain) => env['VITE_FACTORY_' + chain.id]?.trim());
   if (!configured.length) return;
-  const artifacts = compile(contracts);
+  const v2 = env.EREDO_RELEASE === '2';
+  if (v2) requireValue(configured.length === 2, 'V2 release expects Base and Ethereum');
+  const artifacts = compile(contracts, v2 ? 2 : 1);
   for (const chain of configured) {
     await inspect(chain, artifacts, {
       rpc: env['VITE_RPC_' + chain.id],

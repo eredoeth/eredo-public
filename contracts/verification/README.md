@@ -7,7 +7,16 @@ The two contracts have the same addresses on Ethereum and Base. Each network mai
 | Ethereum (1) | [Factory on Etherscan](https://etherscan.io/address/0xD9252EEefbd6c6aCAF27D9f992Aa3eA31B7f280c#code) | [Vault on Etherscan](https://etherscan.io/address/0xA257d11136b3a88B242b1b2957589CeE0263a8aC#code) | [Receipt and runtime hashes](../../app/deployments/ethereum.json) |
 | Base (8453) | [Factory on BaseScan](https://basescan.org/address/0xD9252EEefbd6c6aCAF27D9f992Aa3eA31B7f280c#code) | [Vault on BaseScan](https://basescan.org/address/0xA257d11136b3a88B242b1b2957589CeE0263a8aC#code) | [Receipt and runtime hashes](../../app/deployments/base.json) |
 
-## Status on 18 December 2026
+## V2 status on 22 December 2026
+
+| Network | VaultFactoryV2 | InheritanceVaultV2 implementation | Deployment record |
+| --- | --- | --- | --- |
+| Ethereum (1) | [Factory on Etherscan](https://etherscan.io/address/0xe3082a42615842E758A2F99eeD4bdBF757947BF4#code) | [Vault on Etherscan](https://etherscan.io/address/0xaD120C490038A78A999E24548710a8bB0de69d71#code) | [Receipt and runtime hashes](../../app/deployments/ethereum-v2.json) |
+| Base (8453) | [Factory on BaseScan](https://basescan.org/address/0xe3082a42615842E758A2F99eeD4bdBF757947BF4#code) | [Vault on BaseScan](https://basescan.org/address/0xaD120C490038A78A999E24548710a8bB0de69d71#code) | [Receipt and runtime hashes](../../app/deployments/base-v2.json) |
+
+Both explorers returned the published source, compiler settings, constructor arguments and ABI of each V2 contract, and all matched the release inputs. Repeat the check with `npm run verify:v2` in `app/`.
+
+## V1 status on 18 December 2026
 
 **All four pages show Source Code Verified with an [Exact Match](https://info.etherscan.com/types-of-contract-verification/).** The initial API requests remained queued. Direct publication through the two explorers succeeded with the same Solidity inputs. No on-chain transactions were required.
 

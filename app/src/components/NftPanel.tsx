@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Image } from 'lucide-react';
-import { type Address, erc1155Abi, erc721Abi, getAddress, isAddress, isAddressEqual } from 'viem';
-import { useConnection, useReadContracts, useWriteContract } from 'wagmi';
+import { type Address, maxUint256, zeroAddress, erc1155Abi, erc721Abi, getAddress, isAddress, isAddressEqual } from 'viem';
+import { useConnection, useReadContracts } from 'wagmi';
 import { vaultAbiV2 } from '../abi';
 import type { ChainId } from '../config';
 import { useI18n } from '../i18n';
 import { shortAddr } from '../lib/format';
-import { useTx } from '../lib/tx';
+import { useTx, useWrite } from '../lib/tx';
 import type { VaultData } from '../lib/vault';
 import { ErrorText, Panel, TxStatus } from './ui';
 
@@ -26,7 +26,7 @@ export function NftPanel(props: { chainId: ChainId; address: Address; vault: Vau
   const { chainId, address, vault, isOwner, alive } = props;
   const { t } = useI18n();
   const me = useConnection().address;
-  const write = useWriteContract();
+  const write = useWrite();
   const tx = useTx(chainId);
   const [shown, setShown] = useState(PAGE);
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -76,7 +76,7 @@ export function NftPanel(props: { chainId: ChainId; address: Address; vault: Vau
     };
   });
   const held = rows.filter((r) => r.amount === undefined || r.amount > 0n);
-  const changes = rows.filter((r) => draft[r.key] !== undefined && draft[r.key] !== (r.assigned ?? ''));
+  const changes = rows.filter((r) => draft[r.key] !== undefined && draft[r.key] !== (r.assigned ?? '')).slice(0, 100);
 
   const heirLabel = (a?: Address) => {
     if (!a) return '—';
@@ -195,9 +195,11 @@ export function NftPanel(props: { chainId: ChainId; address: Address; vault: Vau
         </button>
       )}
       <TxStatus state={tx.state} chainId={chainId} />
-      <p className="hint" style={{ marginTop: 10 }}>
-        {t('nft_hint')}
-      </p>
+      {alive && (
+        <p className="hint" style={{ marginTop: 10 }}>
+          {t('nft_hint')}
+        </p>
+      )}
       {alive && <TrackForm chainId={chainId} address={address} known={items} />}
     </Panel>
   );
@@ -206,7 +208,7 @@ export function NftPanel(props: { chainId: ChainId; address: Address; vault: Vau
 /** For NFTs sent with a plain transferFrom, which gives the vault no notification. */
 function TrackForm({ chainId, address, known }: { chainId: ChainId; address: Address; known: Item[] }) {
   const { t } = useI18n();
-  const write = useWriteContract();
+  const write = useWrite();
   const tx = useTx(chainId);
   const [token, setToken] = useState('');
   const [id, setId] = useState('');
@@ -223,9 +225,10 @@ function TrackForm({ chainId, address, known }: { chainId: ChainId; address: Add
           e.preventDefault();
           setError('');
           const tk = token.trim();
-          if (!isAddress(tk)) return setError(t('err_addr'));
+          if (!isAddress(tk) || tk === zeroAddress) return setError(t('err_addr'));
           if (!/^\d{1,78}$/.test(id.trim())) return setError(t('err_nft_id'));
           const tokenId = BigInt(id.trim());
+          if (tokenId > maxUint256) return setError(t('err_nft_id'));
           if (known.some((n) => same(n.token, tk) && n.id === tokenId)) return setError(t('nft_known'));
           await tx.run(
             () => write.mutateAsync({ address, abi: vaultAbiV2, functionName: 'trackNft', args: [getAddress(tk), tokenId, kind], chainId }),

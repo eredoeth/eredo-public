@@ -7,6 +7,7 @@ import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {IERC721Receiver} from "@openzeppelin/contracts/token/ERC721/IERC721Receiver.sol";
 import {IERC1155} from "@openzeppelin/contracts/token/ERC1155/IERC1155.sol";
 import {IERC1155Receiver} from "@openzeppelin/contracts/token/ERC1155/IERC1155Receiver.sol";
+import {ERC165Checker} from "@openzeppelin/contracts/utils/introspection/ERC165Checker.sol";
 import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
@@ -126,6 +127,7 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
     error InvalidMessage();
     error InvalidNftAssignment();
     error NotHeld();
+    error InvalidAssetType();
     error ZeroAddress();
     error TransferFailed();
 
@@ -152,6 +154,7 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
     modifier onlyOwnerAlive() {
         if (msg.sender != owner) revert NotOwner();
         if (status() == Status.Claimable) revert VaultExpired();
+        _useNonce(msg.sender); // invalidate any outstanding signed check-in
         _touch(msg.sender, true);
         _;
     }
@@ -199,6 +202,7 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
     /// @notice Resets the timer while Active or in Grace. The optional ping key
     ///         is additionally subject to `pingerValidUntil()`.
     function ping() external {
+        _useNonce(msg.sender);
         _ping(msg.sender);
     }
 
@@ -234,6 +238,7 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
     /// @notice The owner can withdraw ETH or an ERC-20 without a fee while Active or in Grace.
     function withdraw(address token, uint256 amount, address to) external nonReentrant onlyOwnerAlive {
         _checkRecipient(to);
+        _checkFungible(token);
         emit Withdrawn(token, to, amount);
         _send(token, to, amount);
     }
@@ -257,6 +262,7 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
 
     function withdrawERC721(address token, uint256 id, address to) external nonReentrant onlyOwnerAlive {
         _checkRecipient(to);
+        _checkNft(token, NftKind.ERC721);
         emit NftWithdrawn(token, id, 1, to);
         IERC721(token).safeTransferFrom(address(this), to, id);
     }
@@ -267,6 +273,7 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
         onlyOwnerAlive
     {
         _checkRecipient(to);
+        _checkNft(token, NftKind.ERC1155);
         emit NftWithdrawn(token, id, amount, to);
         IERC1155(token).safeTransferFrom(address(this), to, id, amount, "");
     }
@@ -299,6 +306,7 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
     /// @dev    Anyone may call it, but the money always goes to `heir`.
     function claim(address token, address heir) external nonReentrant returns (uint256 amount) {
         if (status() != Status.Claimable) revert NotClaimable();
+        _checkFungible(token);
         amount = _claim(token, heir);
         // slither-disable-next-line incorrect-equality (0 only means there is nothing to pay)
         if (amount == 0) revert NothingToClaim();
@@ -308,6 +316,7 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
     /// @dev    Reverts if one heir cannot receive; then use `claim` per heir.
     function claimAll(address token) external nonReentrant returns (uint256 total) {
         if (status() != Status.Claimable) revert NotClaimable();
+        _checkFungible(token);
         uint256 n = _heirs.length;
         for (uint256 i; i < n; ++i) {
             total += _claim(token, _heirs[i]);
@@ -322,6 +331,8 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
     ///         must not be able to keep the item locked in the vault forever.
     function claimERC721(address token, uint256 id) external nonReentrant {
         if (status() != Status.Claimable) revert NotClaimable();
+        _checkNft(token, NftKind.ERC721);
+        if (IERC721(token).ownerOf(id) != address(this)) revert NotHeld();
         address heir = nftHeir(token, id);
         emit NftClaimed(token, id, 1, heir);
         // The vault sends its own item: `from` is always address(this).
@@ -332,6 +343,7 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
     /// @notice Sends the vault's whole balance of an ERC-1155 id to its heir. Anyone may call it.
     function claimERC1155(address token, uint256 id) external nonReentrant returns (uint256 amount) {
         if (status() != Status.Claimable) revert NotClaimable();
+        _checkNft(token, NftKind.ERC1155);
         amount = IERC1155(token).balanceOf(address(this), id);
         // slither-disable-next-line incorrect-equality (0 only means there is nothing to pay)
         if (amount == 0) revert NothingToClaim();
@@ -345,6 +357,7 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
     // =====================================================================
 
     function onERC721Received(address, address, uint256 id, bytes calldata) external onlyClone returns (bytes4) {
+        _checkNft(msg.sender, NftKind.ERC721);
         _track(msg.sender, id, NftKind.ERC721);
         return IERC721Receiver.onERC721Received.selector;
     }
@@ -354,6 +367,7 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
         onlyClone
         returns (bytes4)
     {
+        _checkNft(msg.sender, NftKind.ERC1155);
         if (value != 0) _track(msg.sender, id, NftKind.ERC1155);
         return IERC1155Receiver.onERC1155Received.selector;
     }
@@ -363,7 +377,9 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
         onlyClone
         returns (bytes4)
     {
+        _checkNft(msg.sender, NftKind.ERC1155);
         uint256 n = ids.length;
+        if (n != values.length) revert InvalidNftAssignment();
         for (uint256 i; i < n; ++i) {
             if (values[i] != 0) _track(msg.sender, ids[i], NftKind.ERC1155);
         }
@@ -372,7 +388,8 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
 
     /// @notice Adds an NFT the vault holds to its index, for items sent with a plain
     ///         `transferFrom` (no callback). Anyone may call it.
-    function trackNft(address token, uint256 id, NftKind kind) external {
+    function trackNft(address token, uint256 id, NftKind kind) external onlyClone {
+        _checkNft(token, kind);
         // Only decides whether the vault holds the item; a hostile token can at most add itself to the index.
         if (kind == NftKind.ERC721) {
             if (IERC721(token).ownerOf(id) != address(this)) revert NotHeld();
@@ -432,11 +449,13 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
     /// @notice Amount (before fee) `heir` can claim right now.
     function claimable(address token, address heir) external view returns (uint256) {
         if (status() != Status.Claimable) return 0;
+        _checkFungible(token);
         return _pending(token, heir);
     }
 
     /// @notice Amount (before fee) `heir` would receive if the vault expired now.
     function entitlement(address token, address heir) external view returns (uint256) {
+        _checkFungible(token);
         return _pending(token, heir);
     }
 
@@ -504,7 +523,7 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
         released[token][heir] += amount;
         totalReleased[token] += amount;
 
-        uint256 fee = (amount * feeBps) / BPS;
+        uint256 fee = Math.mulDiv(amount, feeBps, BPS);
         // Best-effort fee: if it cannot be delivered the heir gets it instead.
         if (fee != 0 && !_trySend(token, factory, fee)) fee = 0;
         _send(token, heir, amount - fee);
@@ -574,6 +593,7 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
 
     function _setPinger(address pinger_) private {
         if (_isReserved(pinger_)) revert InvalidPinger();
+        if (pinger != address(0) && pinger != owner) _useNonce(pinger);
         pinger = pinger_;
         emit PingerSet(pinger_);
     }
@@ -584,6 +604,21 @@ contract InheritanceVaultV2 is ReentrancyGuardTransient, EIP712, Nonces, IERC721
         lastPing = now_;
         if (ownerKey) lastOwnerPing = now_;
         emit Pinged(by, now_);
+    }
+
+    // Keep fungible and NFT accounting separate even for overlapping token selectors.
+    function _checkNft(address token, NftKind kind) private view {
+        bytes4 expected = kind == NftKind.ERC721 ? type(IERC721).interfaceId : type(IERC1155).interfaceId;
+        if (!ERC165Checker.supportsInterface(token, expected)) revert InvalidAssetType();
+    }
+
+    function _checkFungible(address token) private view {
+        if (token == ETH) return;
+        if (
+            ERC165Checker.supportsERC165(token)
+                && (ERC165Checker.supportsERC165InterfaceUnchecked(token, type(IERC721).interfaceId)
+                    || ERC165Checker.supportsERC165InterfaceUnchecked(token, type(IERC1155).interfaceId))
+        ) revert InvalidAssetType();
     }
 
     function _nftKey(address token, uint256 id) private pure returns (bytes32) {

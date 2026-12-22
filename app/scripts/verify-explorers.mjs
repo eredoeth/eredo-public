@@ -8,12 +8,18 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseEnv, isDeepStrictEqual } from 'node:util';
 import { encodeAbiParameters, zeroAddress } from 'viem';
+import { v2Plan } from './deployments.mjs';
 import { factory, implementation, safe } from './signing/plan.mjs';
 
 const root = fileURLToPath(new URL('../../contracts/', import.meta.url));
 const compiler = 'v0.8.39+commit.ce47f2c8';
 const submit = process.argv.includes('--submit');
-const inputs = [
+const plan = process.argv.includes('--v2') ? v2Plan() : null;
+const inputs = plan ? [
+  ['InheritanceVaultV2', plan.implementation, '', '125f8b52b80ced27a6a5f335f8066f74548ed218aa847a1d58ba9614054c3ddc'],
+  ['VaultFactoryV2', plan.factory, encodeAbiParameters([{ type: 'address' }, { type: 'uint16' }], [safe, 30]).slice(2),
+    'd4eb1a59ce798b0dbb4fb63d5bcba028bea6bcf41881b0c3f0f45ba113de8f33'],
+] : [
   ['InheritanceVault', implementation, '', '86a7289311084b78868689a56f6e84030f72c1d6f8f1e28c69d122c8a9689075'],
   ['VaultFactory', factory, encodeAbiParameters([{ type: 'address' }, { type: 'uint16' }], [safe, 30]).slice(2),
     'c75684db587ba7413cd8e61364d52ed9da12cd1f8f7c55962b9175d03a4ae69c'],
@@ -100,7 +106,7 @@ async function checkSource(id, name, address, args, sourceCode) {
 }
 
 // Keep resumable job IDs outside version control. Re-running after a timeout must not create duplicate requests.
-const jobsPath = root + 'cache/verification-requests.json';
+const jobsPath = root + (plan ? 'cache/verification-' + plan.factory + '.json' : 'cache/verification-requests.json');
 const jobs = existsSync(jobsPath) ? JSON.parse(readFileSync(jobsPath, 'utf8')) : {};
 function saveJobs() {
   mkdirSync(root + 'cache', { recursive: true });
@@ -121,13 +127,14 @@ async function queue(id, name, address, args, sourceCode) {
 }
 
 for (const [name, , , digest] of inputs) inputFor(name, digest);
+if (process.argv.includes('--inputs-only')) { console.log('Source inputs match'); process.exit(0); }
 if (!key || !/^[A-Za-z0-9_-]{12,128}$/.test(key)) {
   console.error('Both public inputs match. Set ETHERSCAN_API_KEY in contracts/.env to contact the explorers.');
   process.exit(2);
 }
 if (submit) {
   // Verify receipts and both code pairs before sending any sources.
-  execFileSync(process.execPath, ['scripts/check-release.mjs'], {
+  execFileSync(process.execPath, plan ? ['scripts/check-v2.mjs','--require-deployed'] : ['scripts/check-release.mjs'], {
     cwd: fileURLToPath(new URL('../', import.meta.url)), stdio: 'inherit',
     env: { ...process.env, ETHERSCAN_API_KEY: '', PATH: homedir() + '/.foundry/bin:' + process.env.PATH },
   });

@@ -2851,6 +2851,11 @@ export const vaultAbiV2 = [
   },
   {
     "type": "error",
+    "name": "InvalidAssetType",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "InvalidFee",
     "inputs": []
   },
