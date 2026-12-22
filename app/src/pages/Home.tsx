@@ -6,7 +6,7 @@ import { Deed } from '../components/Deed';
 import { NetworkIcon, Networks } from '../components/Network';
 import { useI18n } from '../i18n';
 import { fmtPct } from '../lib/format';
-import { href } from '../router';
+import type { Section } from '../router';
 
 const SAMPLE_HEIRS = [
   { address: '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC', weight: 6000, total: 10_000 },
@@ -17,7 +17,7 @@ const liveChains = supportedChains.filter((chain) => chain.id === 1 || chain.id 
 const featuredChains = liveChains.length ? liveChains : supportedChains.slice(0, 1);
 
 function Start() {
-  const { t } = useI18n();
+  const { t, href } = useI18n();
   return (
     <a className="btn btn-primary btn-lg" href={href.create}>
       {t('cta_create')} <ArrowRight size={19} className="flip" aria-hidden="true" />
@@ -26,27 +26,24 @@ function Start() {
 }
 
 function ShareSite() {
-  const { t, lang } = useI18n();
+  const { t, href } = useI18n();
   const [result, setResult] = useState<'copied' | 'manual'>();
   useEffect(() => {
     if (result !== 'copied') return;
     const timer = setTimeout(() => setResult(undefined), 3000);
     return () => clearTimeout(timer);
   }, [result]);
-  // Share only the homepage of this release, including on path-based IPFS gateways.
-  const url = new URL(location.pathname, location.origin);
-  url.searchParams.set('lang', lang);
   async function share() {
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'Eredo', text: t('hero_sub'), url: url.href });
+        await navigator.share({ title: 'Eredo', text: t('hero_sub'), url: href.home });
         return;
       }
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return;
     }
     try {
-      await navigator.clipboard.writeText(url.href);
+      await navigator.clipboard.writeText(href.home);
       setResult('copied');
     } catch {
       setResult('manual');
@@ -58,7 +55,7 @@ function ShareSite() {
         {result === 'copied' ? <Check size={18} /> : <Share2 size={18} />}
         {t(result === 'copied' ? 'copied' : 'share_site')}
       </button>
-      {result === 'manual' && <input readOnly className="input" value={url.href} aria-label={t('copy')} onFocus={(e) => e.target.select()} dir="ltr" />}
+      {result === 'manual' && <input readOnly className="input" value={href.home} aria-label={t('copy')} onFocus={(e) => e.target.select()} dir="ltr" />}
     </>
   );
 }
@@ -94,19 +91,17 @@ function Walkthrough() {
   );
 }
 
-export function Home({ section }: { section?: string }) {
-  const { t, locale } = useI18n();
+export function Home({ section }: { section?: Section }) {
+  const { t, locale, file } = useI18n();
   useEffect(() => {
-    if (section && ['how', 'networks', 'security'].includes(section)) {
-      document.getElementById(section)?.scrollIntoView();
-    }
+    if (section) document.getElementById(section)?.scrollIntoView();
   }, [section]);
   return (
     <>
       <section className="hero">
         <div className="wrap hero-grid">
           <div className="intro">
-            <p className="eyebrow">{t('brand_tagline')}</p>
+            <p className="eyebrow">{t('hero_eyebrow')}</p>
             <h1 className="hero-title">{t('hero_title')} <em>{t('hero_emphasis')}</em></h1>
             <p className="hero-sub">{t('hero_sub')}</p>
             <div className="hero-actions">
@@ -123,7 +118,7 @@ export function Home({ section }: { section?: string }) {
               </button>
             )}
           </div>
-          <img className="hero-art" src="./olive-vault.webp" srcSet="./olive-vault-small.webp 840w, ./olive-vault.webp 1536w"
+          <img className="hero-art" src={file('olive-vault.webp')} srcSet={`${file('olive-vault-small.webp')} 840w, ${file('olive-vault.webp')} 1536w`}
             sizes="(max-width: 800px) 96vw, (max-width: 1440px) 55vw, 820px" width="1536" height="1024" alt="" fetchPriority="high" />
         </div>
       </section>

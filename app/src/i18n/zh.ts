@@ -3,6 +3,14 @@ import type { Dict } from './en';
 // 简体中文
 const dict: Dict = {
   brand_tagline: '数字遗产保险库',
+  hero_eyebrow: '加密资产继承保险库',
+  meta_home_title: '加密货币继承保险库：支持 Ethereum 与 Base | Eredo',
+  meta_home_desc: '无需分享私钥，即可把加密资产留给家人。指定继承人，设置签到周期，资产始终由你掌控。Ethereum 与 Base 主网交易使用真实资金。',
+  meta_create_title: '创建加密货币继承保险库 | Eredo',
+  meta_create_desc: '指定继承人、分配份额并设置签到周期，然后用你自己的钱包签名。Ethereum 与 Base 主网交易使用真实资金。',
+  meta_vaults_title: '查找加密货币继承保险库 | Eredo',
+  meta_vaults_desc: '输入钱包地址，查看它在 Ethereum 和 Base 上拥有的继承保险库，以及它可以继承的保险库。无需连接钱包。',
+  needs_js: '请启用 JavaScript 以使用 Eredo。',
   language: '语言',
   nav_create: '创建保险库',
   nav_vaults: '我的保险库',

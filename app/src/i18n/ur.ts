@@ -3,6 +3,14 @@ import type { Dict } from './en';
 // اردو (اقتباس کے لیے ’…‘ استعمال کیا گیا ہے)
 const dict: Dict = {
   brand_tagline: 'ڈیجیٹل وراثتی تجوری',
+  hero_eyebrow: 'کرپٹو کی وراثت',
+  meta_home_title: 'کرپٹو کی وراثت: Ethereum اور Base پر تجوری | Eredo',
+  meta_home_desc: 'اپنی نجی کلید بتائے بغیر کرپٹو اپنے خاندان کو منتقل کریں۔ وارث چنیں اور تصدیق کی مدت طے کریں۔ Ethereum اور Base پر اصل رقم استعمال ہوتی ہے۔',
+  meta_create_title: 'کرپٹو وراثتی تجوری بنائیں | Eredo',
+  meta_create_desc: 'وارث، ان کے حصے اور تصدیق کی مدت طے کریں، پھر اپنے والیٹ سے دستخط کریں۔ Ethereum اور Base پر اصل رقم استعمال ہوتی ہے۔',
+  meta_vaults_title: 'کرپٹو وراثتی تجوری تلاش کریں | Eredo',
+  meta_vaults_desc: 'والیٹ کا پتا درج کریں اور Ethereum اور Base پر اس کی اپنی تجوریاں اور وہ تجوریاں دیکھیں جن کا وہ وارث ہے۔ والیٹ جوڑنا ضروری نہیں۔',
+  needs_js: 'Eredo استعمال کرنے کے لیے JavaScript فعال کریں۔',
   language: 'زبان',
   nav_create: 'تجوری بنائیں',
   nav_vaults: 'میری تجوریاں',

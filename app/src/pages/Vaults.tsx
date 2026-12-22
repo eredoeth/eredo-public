@@ -9,12 +9,12 @@ import { Panel, StatusBadge } from '../components/ui';
 import { useI18n } from '../i18n';
 import { shortAddr } from '../lib/format';
 import { fmtShare } from '../lib/shares';
-import { href, navigate } from '../router';
+import { navigate } from '../router';
 
 type Found = { chainId: number; vault: Address; role: 'owner' | 'heir' };
 
 export function Vaults({ who }: { who?: string }) {
-  const { t } = useI18n();
+  const { t, href } = useI18n();
   const me = useConnection().address;
   const target = who && isAddress(who) ? getAddress(who) : me;
   const [input, setInput] = useState(target ?? '');
@@ -58,7 +58,7 @@ export function Vaults({ who }: { who?: string }) {
 const PAGE = 50;
 
 function Results({ who }: { who: Address }) {
-  const { t, locale } = useI18n();
+  const { t, locale, href } = useI18n();
   const chains = supportedChains;
   // Every registry to read: the current factory of each chain, then its legacy factories.
   const sources = chains.flatMap((c) => knownFactories(c.id).map((factory) => ({ chainId: c.id, factory })));

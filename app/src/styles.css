@@ -81,6 +81,10 @@
 html {
   -webkit-text-size-adjust: 100%;
 }
+/* Set by the inline script of the page while the app is about to show something else (scripts/static-pages.mjs). */
+.booting #root {
+  visibility: hidden;
+}
 body {
   margin: 0;
   background: var(--canvas);
@@ -1209,6 +1213,8 @@ main {
   html { scroll-behavior: smooth; }
   @keyframes settle { from { opacity: .2; transform: translateY(9px); } }
   .intro { animation: settle .5s ease-out; }
+  /* The written page has already played it (src/main.tsx). */
+  .shown .intro { animation: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -1242,6 +1248,21 @@ main {
 }
 .footer-contracts:hover { color: white; }
 .footer-contracts:focus-visible { outline-color: #edce95; }
+.footer-langs {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  border-top: 1px solid #ffffff24;
+  padding-top: 16px;
+}
+.footer-langs a {
+  color: inherit;
+  padding-block: 8px;
+  text-decoration: none;
+}
+.footer-langs a:hover, .footer-langs a[aria-current] { color: #edce95; }
+.footer-langs a:focus-visible { outline-color: #edce95; }
 .footer-about {
   display: flex;
   flex-direction: column;

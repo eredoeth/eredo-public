@@ -25,10 +25,10 @@ export function SealMark({ size = 32, className = '' }: { size?: number; classNa
 }
 
 export function Logo({ tone = 'ink', tagline = true }: { tone?: 'ink' | 'paper'; tagline?: boolean }) {
-  const { t } = useI18n();
+  const { t, file } = useI18n();
   return (
     <span className={`logo logo-${tone}`}>
-      <img src="./favicon.svg" width="39" height="43" alt="" />
+      <img src={file('favicon.svg')} width="39" height="43" alt="" />
       <span className="logo-text">
         <span className="logo-word">{BRAND}</span>
         {tagline && <span className="logo-tag">{t('brand_tagline')}</span>}

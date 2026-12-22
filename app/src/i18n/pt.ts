@@ -3,6 +3,14 @@ import type { Dict } from './en';
 // Português do Brasil
 const dict: Dict = {
   brand_tagline: 'Cofre de herança digital',
+  hero_eyebrow: 'Cofre de herança cripto',
+  meta_home_title: 'Herança de Criptomoedas em Ethereum e Base | Eredo',
+  meta_home_desc: 'Deixe suas criptomoedas para a família sem compartilhar chaves privadas. Escolha herdeiros e mantenha o controle. Fundos reais na Ethereum e na Base.',
+  meta_create_title: 'Criar um Cofre de Herança Cripto | Eredo',
+  meta_create_desc: 'Defina os herdeiros, as partes e o prazo de confirmação e assine com sua carteira. Transações na Ethereum e na Base usam fundos reais.',
+  meta_vaults_title: 'Encontrar um Cofre de Herança Cripto | Eredo',
+  meta_vaults_desc: 'Digite um endereço para ver os cofres que ele possui e os cofres dos quais é herdeiro na Ethereum e na Base. Não é preciso conectar uma carteira.',
+  needs_js: 'Ative o JavaScript para usar o Eredo.',
   language: 'Idioma',
   nav_create: 'Criar cofre',
   nav_vaults: 'Meus cofres',

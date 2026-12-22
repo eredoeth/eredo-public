@@ -33,13 +33,13 @@ import {
 import { fmtShare } from '../lib/shares';
 import { isMissingFunction } from '../lib/vault';
 import { useTx, useWrite } from '../lib/tx';
-import { href, navigate } from '../router';
+import { navigate } from '../router';
 
 const PRESETS = [3, 6, 12, 24]; // months
 const monthsToDays = (m: number) => Math.round((m * 365) / 12);
 
 export function Create() {
-  const { t, locale } = useI18n();
+  const { t, locale, href } = useI18n();
   const connection = useConnection();
   const write = useWrite();
 

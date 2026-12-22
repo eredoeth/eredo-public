@@ -31,14 +31,18 @@ import { fmtShare, shareInput } from '../lib/shares';
 import { TxFailure, useTx, useWrite } from '../lib/tx';
 import { type Asset, useAssets, useChainNow, useCustomTokens, useVault, type VaultData } from '../lib/vault';
 import { linkTelegram, PING_TYPES, pingDomain, relayAvailable, relayPing, telegramAvailable, WorkerError } from '../lib/worker';
-import { href } from '../router';
+import { vaultHash } from '../router';
+import { ROOT } from '../site';
 
 const same = (a?: string, b?: string) => !!a && !!b && isAddressEqual(a as Address, b as Address);
 
-/** Public link to a vault, in the given language (used in the heirs' letter and calendar reminder). */
+/**
+ * Public link to a vault, in the given language (used in the heirs' letter and calendar reminder).
+ * Printed letters outlive releases: keep this form, which every version of the site opens.
+ */
 export function vaultUrl(chainId: number, address: string, lang?: string) {
-  const root = PUBLIC_URL || `${window.location.origin}${window.location.pathname}`;
-  return `${root}${href.vault(chainId, address)}${lang && lang !== 'en' ? `?lang=${lang}` : ''}`;
+  const root = PUBLIC_URL || ROOT.href;
+  return `${root}${vaultHash(chainId, address)}${lang && lang !== 'en' ? `?lang=${lang}` : ''}`;
 }
 
 export function VaultPage({ chainId, address }: { chainId: number; address: Address }) {
@@ -709,7 +713,7 @@ function SettingsPanel({ chainId, address, vault, txs }: { chainId: ChainId; add
 // ---------------------------------------------------------------- tools
 
 function ToolsPanel({ chainId, address, vault }: { chainId: ChainId; address: Address; vault: VaultData }) {
-  const { t, lang, locale } = useI18n();
+  const { t, lang, locale, href } = useI18n();
   const url = vaultUrl(chainId, address, lang);
   const sign = useSignMessage();
   const [tg, setTg] = useState<{ busy?: boolean; link?: string; error?: string }>({});

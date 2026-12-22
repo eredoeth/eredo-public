@@ -28,7 +28,7 @@ Vaults created with [VaultFactory.sol](contracts/src/VaultFactory.sol) and [Inhe
 
 ## Test and reproduce
 
-The reference build used Foundry 1.10.1, Solidity 0.8.39, Node.js 26 and Kubo 0.43.2. These tests require no wallet key or funded account. Public RPC access is needed for the mainnet release checks.
+The reference build used Foundry 1.10.1, Solidity 0.8.39, Node.js 26.15.0 and Kubo 0.43.2. These tests require no wallet key or funded account. Public RPC access is needed for the mainnet release checks.
 
 ```bash
 git clone https://github.com/eredoeth/eredo-public.git

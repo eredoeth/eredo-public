@@ -16,7 +16,8 @@
     "rehearse:v2": "node scripts/rehearse-v2.mjs",
     "check:v2": "node scripts/check-v2.mjs",
     "verify:v2": "node scripts/verify-explorers.mjs --v2",
-    "build:v2": "tsc --noEmit && node scripts/build-v2.mjs"
+    "build:v2": "tsc --noEmit && node scripts/build-v2.mjs",
+    "notify:search": "node scripts/index-now.mjs"
   },
   "dependencies": {
     "@base-org/account": "^2.6.0",

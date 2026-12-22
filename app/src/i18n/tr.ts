@@ -3,6 +3,14 @@ import type { Dict } from './en';
 // Türkçe (yüzde işareti sayıdan önce gelir: %0,3; bunu Intl biçimlendirir)
 const dict: Dict = {
   brand_tagline: 'Dijital miras kasası',
+  hero_eyebrow: 'Kripto miras kasası',
+  meta_home_title: 'Ethereum ve Base Üzerinde Kripto Miras Kasası | Eredo',
+  meta_home_desc: 'Kriptonuzu özel anahtarlarınızı paylaşmadan ailenize bırakın. Mirasçıları ve onay süresini seçin. Ethereum ve Base işlemlerinde gerçek para kullanılır.',
+  meta_create_title: 'Kripto Miras Kasası Oluştur | Eredo',
+  meta_create_desc: 'Mirasçıları, paylarını ve onay süresini belirleyin, sonra kendi cüzdanınızla imzalayın. Ethereum ve Base işlemlerinde gerçek para kullanılır.',
+  meta_vaults_title: 'Kripto Miras Kasası Bul | Eredo',
+  meta_vaults_desc: 'Bir cüzdan adresi girin; Ethereum ve Base üzerinde sahip olduğu ve mirasçısı olduğu kasaları görün. Cüzdan bağlamanız gerekmez.',
+  needs_js: 'Eredo’yu kullanmak için JavaScript’i etkinleştirin.',
   language: 'Dil',
   nav_create: 'Kasa oluştur',
   nav_vaults: 'Kasalarım',

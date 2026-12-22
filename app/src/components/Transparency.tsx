@@ -15,18 +15,21 @@ const release = import.meta.env.EREDO_VERIFIED_V2 === true
   ? { name: 'V2', launched: Date.UTC(2026, 11, 22) } : { name: 'V1', launched: Date.UTC(2026, 11, 17) };
 
 export function Transparency() {
-  const { t, locale } = useI18n();
-  const [cid, setCid] = useState(() => siteCid(new URL(location.href)));
+  const { t, locale, file } = useI18n();
+  const root = file('');
+  const [cid, setCid] = useState<string>();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
-    if (cid) return;
+    // The CID of the whole site, not of the folder of one language.
+    const url = new URL(root, location.href);
+    const here = siteCid(url);
+    if (here) return setCid(here);
     const ctrl = new AbortController();
-    const url = new URL(location.pathname, location.origin);
     fetch(url, { method: 'HEAD', redirect: 'error', signal: ctrl.signal })
       .then((r) => { if (r.ok && !ctrl.signal.aborted) setCid(siteCid(url, r.headers.get('x-ipfs-path'))); })
       .catch(() => { /* The public release record stays available without gateway headers. */ });
     return () => ctrl.abort();
-  }, [cid]);
+  }, [root]);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 2500);

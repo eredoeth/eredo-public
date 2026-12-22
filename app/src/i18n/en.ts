@@ -1,6 +1,15 @@
 // Source language. Every other locale must provide exactly these keys (checked by TypeScript).
 const en = {
   brand_tagline: 'Digital inheritance vault',
+  // Search results and browser tabs: titles up to 60 characters, descriptions up to 160.
+  hero_eyebrow: 'Crypto inheritance vault',
+  meta_home_title: 'Crypto Inheritance Vault on Ethereum & Base | Eredo',
+  meta_home_desc: 'Pass on your crypto without sharing your private keys. Choose heirs, set a check-in period and keep control. Uses real assets on Ethereum and Base.',
+  meta_create_title: 'Create a Crypto Inheritance Vault | Eredo',
+  meta_create_desc: 'Name your heirs, set their shares and a check-in schedule, then sign with your own wallet. Mainnet transactions on Ethereum and Base use real funds.',
+  meta_vaults_title: 'Find a Crypto Inheritance Vault | Eredo',
+  meta_vaults_desc: 'Enter a wallet address to see the inheritance vaults it owns and the vaults it inherits from on Ethereum and Base. No wallet connection needed.',
+  needs_js: 'Enable JavaScript to use Eredo.',
   language: 'Language',
   nav_create: 'Create a vault',
   nav_vaults: 'My vaults',

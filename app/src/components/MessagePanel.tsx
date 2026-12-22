@@ -10,7 +10,6 @@ import { backupDate, blobToHex, MAX_TEXT_BYTES, openMessage, readSealed, sealMes
 import { TxFailure, useTx, useWrite } from '../lib/tx';
 import type { VaultData } from '../lib/vault';
 import { fetchKeyGate, uploadKeyGate, workerAvailable, WorkerError } from '../lib/worker';
-import { href } from '../router';
 import { ErrorText, Panel, TxStatus } from './ui';
 
 type Vault = VaultData;
@@ -70,7 +69,7 @@ export function MessagePanel(props: { chainId: ChainId; address: Address; vault:
 }
 
 function Compose({ chainId, address, vault }: { chainId: ChainId; address: Address; vault: Vault }) {
-  const { t, locale } = useI18n();
+  const { t, locale, href } = useI18n();
   const write = useWrite();
   const sign = useSignMessage();
   const tx = useTx(chainId);

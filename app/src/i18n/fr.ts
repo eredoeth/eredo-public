@@ -3,6 +3,14 @@ import type { Dict } from './en';
 //   = espace insécable (avant « : », dans « … » et devant les unités).
 const dict: Dict = {
   brand_tagline: 'Coffre-fort successoral numérique',
+  hero_eyebrow: 'Succession de cryptomonnaies',
+  meta_home_title: 'Succession crypto : coffre sur Ethereum et Base | Eredo',
+  meta_home_desc: 'Transmettez vos cryptos à vos héritiers sans partager vos clés privées. Vous gardez le contrôle. Fonds réels sur Ethereum et Base.',
+  meta_create_title: 'Créer un coffre de succession crypto | Eredo',
+  meta_create_desc: 'Désignez vos héritiers, leurs parts et vos dates de confirmation, puis signez avec votre portefeuille. Fonds réels sur Ethereum et Base.',
+  meta_vaults_title: 'Trouver un coffre de succession crypto | Eredo',
+  meta_vaults_desc: 'Saisissez une adresse pour voir les coffres qu’elle possède et ceux dont elle hérite sur Ethereum et Base. Aucune connexion de portefeuille requise.',
+  needs_js: 'Activez JavaScript pour utiliser Eredo.',
   language: 'Langue',
   nav_create: 'Créer un coffre',
   nav_vaults: 'Mes coffres',

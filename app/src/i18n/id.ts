@@ -3,6 +3,14 @@ import type { Dict } from './en';
 // Bahasa Indonesia
 const dict: Dict = {
   brand_tagline: 'Brankas warisan digital',
+  hero_eyebrow: 'Brankas warisan kripto',
+  meta_home_title: 'Brankas Warisan Kripto di Ethereum & Base | Eredo',
+  meta_home_desc: 'Wariskan kripto Anda tanpa membagikan kunci pribadi. Pilih ahli waris dan atur jadwal konfirmasi. Transaksi di Ethereum dan Base memakai dana nyata.',
+  meta_create_title: 'Buat Brankas Warisan Kripto | Eredo',
+  meta_create_desc: 'Tentukan ahli waris, bagian mereka, dan jadwal konfirmasi, lalu tanda tangani dengan dompet Anda. Ethereum dan Base memakai dana nyata.',
+  meta_vaults_title: 'Cari Brankas Warisan Kripto | Eredo',
+  meta_vaults_desc: 'Masukkan alamat dompet untuk melihat brankas yang dimilikinya dan brankas yang diwarisinya di Ethereum dan Base. Tanpa menghubungkan dompet.',
+  needs_js: 'Aktifkan JavaScript untuk menggunakan Eredo.',
   language: 'Bahasa',
   nav_create: 'Buat brankas',
   nav_vaults: 'Brankas saya',

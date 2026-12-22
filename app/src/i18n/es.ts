@@ -3,6 +3,14 @@ import type { Dict } from './en';
 // Español de Latinoamérica (es-419), tuteo.
 const dict: Dict = {
   brand_tagline: 'Bóveda de herencia digital',
+  hero_eyebrow: 'Herencia de criptomonedas',
+  meta_home_title: 'Herencia de criptomonedas en Ethereum y Base | Eredo',
+  meta_home_desc: 'Deja tus criptomonedas a tu familia sin compartir tus claves privadas. Elige herederos y mantén el control. Fondos reales en Ethereum y Base.',
+  meta_create_title: 'Crear una bóveda de herencia cripto | Eredo',
+  meta_create_desc: 'Indica tus herederos, sus partes y el plazo de confirmación, y firma con tu billetera. Las transacciones en Ethereum y Base usan fondos reales.',
+  meta_vaults_title: 'Buscar una bóveda de herencia cripto | Eredo',
+  meta_vaults_desc: 'Escribe una dirección para ver las bóvedas que posee y las que hereda en Ethereum y Base. No hace falta conectar una billetera.',
+  needs_js: 'Activa JavaScript para usar Eredo.',
   language: 'Idioma',
   nav_create: 'Crear bóveda',
   nav_vaults: 'Mis bóvedas',

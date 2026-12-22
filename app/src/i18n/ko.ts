@@ -3,6 +3,14 @@ import type { Dict } from './en';
 // 한국어
 const dict: Dict = {
   brand_tagline: '디지털 상속 금고',
+  hero_eyebrow: '암호화폐 상속 금고',
+  meta_home_title: '암호화폐 상속 금고: Ethereum·Base 지원 | Eredo',
+  meta_home_desc: '개인 키를 공유하지 않고 암호화폐를 가족에게 물려주세요. 상속인을 정하고 확인 주기를 설정하세요. Ethereum과 Base에서는 실제 자금이 사용됩니다.',
+  meta_create_title: '암호화폐 상속 금고 만들기 | Eredo',
+  meta_create_desc: '상속인과 지분, 확인 주기를 정한 뒤 본인 지갑으로 서명하세요. Ethereum과 Base 메인넷 거래에는 실제 자금이 사용됩니다.',
+  meta_vaults_title: '암호화폐 상속 금고 찾기 | Eredo',
+  meta_vaults_desc: '지갑 주소를 입력하면 Ethereum과 Base에서 그 주소가 소유한 금고와 상속받을 금고를 볼 수 있습니다. 지갑 연결은 필요 없습니다.',
+  needs_js: 'Eredo를 사용하려면 JavaScript를 켜세요.',
   language: '언어',
   nav_create: '금고 만들기',
   nav_vaults: '내 금고',

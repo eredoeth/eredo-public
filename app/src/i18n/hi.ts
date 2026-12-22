@@ -3,6 +3,14 @@ import type { Dict } from './en';
 // हिन्दी
 const dict: Dict = {
   brand_tagline: 'डिजिटल विरासत तिजोरी',
+  hero_eyebrow: 'क्रिप्टो विरासत तिजोरी',
+  meta_home_title: 'क्रिप्टो विरासत तिजोरी: Ethereum और Base पर | Eredo',
+  meta_home_desc: 'निजी कुंजी साझा किए बिना अपनी क्रिप्टो परिवार को सौंपें। वारिस चुनें और चेक-इन अवधि तय करें। Ethereum और Base पर असली धन इस्तेमाल होता है।',
+  meta_create_title: 'क्रिप्टो विरासत तिजोरी बनाएँ | Eredo',
+  meta_create_desc: 'वारिस, उनके हिस्से और चेक-इन अवधि तय करें, फिर अपने वॉलेट से हस्ताक्षर करें। Ethereum और Base पर असली धन इस्तेमाल होता है।',
+  meta_vaults_title: 'क्रिप्टो विरासत तिजोरी खोजें | Eredo',
+  meta_vaults_desc: 'वॉलेट पता डालें और Ethereum व Base पर उसकी अपनी तिजोरियाँ और विरासत में मिलने वाली तिजोरियाँ देखें। वॉलेट जोड़ना ज़रूरी नहीं।',
+  needs_js: 'Eredo का उपयोग करने के लिए JavaScript चालू करें।',
   language: 'भाषा',
   nav_create: 'तिजोरी बनाएँ',
   nav_vaults: 'मेरी तिजोरियाँ',

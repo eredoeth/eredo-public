@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { useI18n } from '../i18n';
-import { href, type Route } from '../router';
+import type { Route } from '../router';
 import { ConnectButton } from './ConnectButton';
 import { LangSelect } from './LangSelect';
 import { Logo } from './Logo';
 import { hasVerifiedContracts } from './Network';
 
 export function Header({ route }: { route: Route }) {
-  const { t } = useI18n();
+  const { t, href } = useI18n();
   const [open, setOpen] = useState(false);
   const section = route.name === 'home' ? route.section : undefined;
   useEffect(() => {
@@ -28,17 +28,12 @@ export function Header({ route }: { route: Route }) {
   return (
     <header className="header no-print">
       <div className="wrap header-in">
-        <a href={href.home} className="logo-link" onClick={() => window.scrollTo(0, 0)}>
+        <a href={href.home} className="logo-link">
           <Logo tagline={false} />
         </a>
         <nav className={open ? 'nav expanded' : 'nav'} id="navigation">
           {(['how', 'security', 'networks'] as const).map((id) => (
-            <a key={id} href={href.section(id)}
-              onClick={(e) => {
-                if (route.name !== 'home' || e.ctrlKey || e.metaKey || e.shiftKey) return;
-                e.preventDefault();
-                document.getElementById(id)?.scrollIntoView();
-              }}>
+            <a key={id} href={href.section(id)}>
               {t(id === 'how' ? 'how_title' : id === 'networks' && hasVerifiedContracts ? 'contracts' : id)}
             </a>
           ))}

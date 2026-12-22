@@ -3,6 +3,14 @@ import type { Dict } from './en';
 // Tiếng Việt
 const dict: Dict = {
   brand_tagline: 'Két thừa kế kỹ thuật số',
+  hero_eyebrow: 'Két thừa kế tiền số',
+  meta_home_title: 'Két thừa kế tiền số trên Ethereum và Base | Eredo',
+  meta_home_desc: 'Để lại tiền số cho gia đình mà không chia sẻ khóa riêng tư. Chọn người thừa kế và chu kỳ xác nhận. Giao dịch trên Ethereum và Base dùng tiền thật.',
+  meta_create_title: 'Tạo két thừa kế tiền số | Eredo',
+  meta_create_desc: 'Chọn người thừa kế, phần chia và chu kỳ xác nhận, rồi ký bằng ví của bạn. Giao dịch trên Ethereum và Base dùng tiền thật.',
+  meta_vaults_title: 'Tìm két thừa kế tiền số | Eredo',
+  meta_vaults_desc: 'Nhập địa chỉ ví để xem các két ví đó sở hữu và các két ví đó được thừa kế trên Ethereum và Base. Không cần kết nối ví.',
+  needs_js: 'Hãy bật JavaScript để dùng Eredo.',
   language: 'Ngôn ngữ',
   nav_create: 'Tạo két',
   nav_vaults: 'Két của tôi',
